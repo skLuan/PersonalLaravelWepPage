@@ -122,14 +122,18 @@ Design and reasoning: [design-blog-filament-seo.md](design-blog-filament-seo.md)
 
 ## Phase 2: 3D scene
 
-- [ ] **Clean up debug output** (#17–#19): remove the `cubeGroup` key handler, the double `start()`, grid and axes helpers, the click logger and `console.log`s (or gate them behind `import.meta.env.DEV`).
-- [ ] **Path and squids stay in sync** (#20): run `responsivePath()` on load, and push path updates to every vehicle (shared path, or call `updatePath` on resize).
-- [ ] **Per-vehicle state** (#21): move `hasSwitched` and `target` into the `VehicleStateController` instance.
-- [ ] **Squid model** (#22): load `squid_mini2.glb` through `LoaderManager`, and fix the flicker (likely z-fighting, or `matrixAutoUpdate` on child meshes).
-- [ ] **Bundle size**: lazy-load the 3D bundle (dynamic `import()`), import only the Three.js modules in use, and fix `helpers.js` importing from `/node_modules/...`. Target: 3D chunk under 300 kB.
-- [ ] **Accessibility and performance**: respect `prefers-reduced-motion`, pause the loop when the tab is hidden or the canvas is off-screen, and cap the pixel ratio on mobile.
-- [ ] **Scroll-driven paths**: finish `PathCreator.DOMtoPath()` so waypoints follow page sections (`.to-path` elements).
-- [ ] **Per-page worlds**: a distinct scene for home (today it falls back to `PortfolioWorld`) and for blog posts.
+- [x] **World + levels** (2026-11-27, `feat/3d-cleanup`): one `World` per page (renderer, camera, loop, input) loads one level at a time; `PortfolioWorld`/`BlogWorld` became `PortfolioLevel`/`BlogLevel` (config only). `World.dispose()` and `loadLevel()` free everything.
+- [x] **Memory leak** (2026-11-27): `PathCreator` leaked one WebGL buffer per `resize` event (measured +30 after 30 resizes). Fixed, and covered by `npm test` + `npm run test:memory` (heap, listeners, live WebGL objects).
+- [x] **Clean up debug output** (#17–#19): key handlers (the space key threw a `TypeError`), double `start()`, the click logger and `console.log`s removed; grid/axes/click logger only with `?debug3d`. Done 2026-11-27.
+- [x] **Path and squids stay in sync** (#20): each vehicle copies the level's waypoints into its own Yuka path; on resize, the line and every vehicle switch together (`narrowWaypoints`). The old desktop override in `responsivePath()` was dropped: it only redrew the line, never moved the squids. Done 2026-11-27.
+- [x] **Per-vehicle state** (#21): `VehicleStateController` owns its behaviors and switches them on/off ("follow" / "wander"). Done 2026-11-27. **Behavior change:** past 500 px of scroll all squids scatter and regroup when you scroll back; before, only the first squid scattered, permanently.
+- [ ] **Squid model** (#22): load `squid_mini2.glb` through `LoaderManager`, and fix the flicker (likely z-fighting, or `matrixAutoUpdate` on child meshes). Add its geometry/materials/textures to `level.disposables`.
+- [~] **Bundle size**: done: dynamic `import()` after `requestIdleCallback` (entry 1.7 kB), the `/node_modules/three/...` imports fixed, unused GLTF/RGBE `Addons.js` import removed. 3D total 630 → 530 kB (three.js alone is 470 kB minified, 118 kB gzip). Under 300 kB isn't realistic with `WebGLRenderer`; revisit only if Lighthouse flags it.
+- [x] **Accessibility and performance**: `prefers-reduced-motion` → still frames only; loop paused while the tab is hidden; pixel ratio capped at 1.5; resize coalesced per frame; squids share one geometry + material. Done 2026-11-27. (Canvas is `fixed` full-screen, so it is never off-screen.)
+- [ ] **Scroll-driven paths**: waypoints that follow page sections (`.to-path` elements). The old unfinished `PathCreator.DOMtoPath()` was removed; `systems/coordenatesSettler.js` (DOM → world coords) is kept for this. Implement as a level that calls `path.setWaypoints()` + `vehicle.stateController.setWaypoints()`.
+- [ ] **Per-page levels**: a distinct level for home (the layout doesn't even load `3dMain.js` on home today, but `home.blade.php` renders `<x-three-canvas />`) and for single blog posts.
+- [ ] **Unused 3D files**: `components/{cube,cylinder,sphere,cone,material,meshGroup}.js`, `systems/{aiVehicle,controls,mathUtils,LoaderManager,coordenatesSettler}.js` are not imported. Delete the experiments, keep what the `.glb` / scroll-path items need.
+- [ ] **CI**: add `npm test` to `.github/workflows/tests.yml` (fast). Optionally a separate job running `npm run test:memory` in `mcr.microsoft.com/playwright:v1.49.1-noble`.
 
 ## Phase 3: Content and operations
 

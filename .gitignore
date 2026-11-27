@@ -24,3 +24,5 @@ error_log
 /.vscode
 *.png
 *.jpg
+/test-results
+/playwright-report

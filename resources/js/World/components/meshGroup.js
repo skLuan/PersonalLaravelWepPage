@@ -1,6 +1,6 @@
 import { createCone } from "./cone.js";
 import { createSphere } from "./sphere.js";
-import { Group, MathUtils } from "/node_modules/three/build/three.module.js";
+import { Group, MathUtils } from "three";
 
 function createGroup() {
   const group = new Group();

@@ -29,6 +29,62 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-11-27: 3D engine as World + levels, GPU memory leak, JS memory tests
+
+**Branch:** `feat/3d-cleanup` (worktree `../PersonalLaravelWepPage-wt/3d-cleanup`, from `develop/blog` at `c90ac2c`) · **Goal:** Phase 2 cleanup. Luan suspected a memory leak and asked for it to be tested; portfolio and blog become levels of one World ("meta game").
+
+### Done
+- **Baseline first**: a Playwright test measured the old code in headless Chromium (software WebGL) after a forced GC. Over 30 resizes + 50 scrolls, the heap stayed flat (−0.06 MB) and listeners stayed flat, but **live WebGL buffers went 25 → 55 (+30), on both pages**. Cause: `PathCreator.responsivePath()` made a new `Float32BufferAttribute` on every `resize` event and never freed the old buffer.
+- **Refactor**: `World.js` is now the meta game, created once per page. It owns the renderer, camera, lights, `Loop`, `Resizer`, scroll/visibility/reduced-motion input, `loadLevel()` and `dispose()`. `levels/Level.js` is the base level (path line + school of squids, `onScroll`, `onResize`, `dispose`). `PortfolioLevel` and `BlogLevel` contain only config, and `levels/index.js` holds the registry plus `levelFor({ id, pathname })`. Deleted `PortfolioWorld.js`, `BlogWorld.js` (near copies), `vehicleCreator.js` and `entityManager.js`.
+- `3dMain.js`: about 2 kB. It loads the engine with `import()` after `requestIdleCallback`, reads `data-level` or the URL, and exports `ready`.
+- **Leak fixes and cleanup**:
+  - `PathCreator` rewrites its buffer in place.
+  - All DOM listeners share one `AbortController`.
+  - `dispose()` frees geometries, materials and the renderer, and calls `forceContextLoss`.
+  - The squids share one geometry and one material.
+  - `VehicleStateController` creates its 4 behaviors once and toggles `.active`. Each vehicle has its own Yuka path.
+  - Resize is coalesced to one update per frame, and the pixel ratio is capped at 1.5.
+  - The loop pauses while the tab is hidden, and the frame step is capped at 0.1 s.
+  - With `prefers-reduced-motion`, only still frames are rendered.
+  - Debug-only behind `?debug3d`: the grid and axes (shown in production before) and the click logger. Removed: the key handlers (the space key threw `TypeError`: `cubeGroup` undefined), the double `start()` and the `console.log`s.
+  - The `/node_modules/three/...` imports are fixed, and the unused `Addons.js` (GLTF/RGBE) import is removed.
+- **Kept the visuals the same on purpose** (each line has a code comment):
+  - Lights: the old code passed `color.getHex` (ignored → white), and `HemisphereLight(fn, 5)` made 5 the ground colour (0x000005) with intensity 1.
+  - `maxAcceleration` isn't a Yuka property, so `maxForce` stays at its default of 100.
+  - `randFloatSpread(-17, 17)` takes one argument, so the real spawn area was x∈[−8.5, 8.5], z∈[−19, 19].
+  - The mesh `scale(40)`/`rotateY` never applied, because `matrixAutoUpdate = false`.
+- **Tests**:
+  - `tests/js/unit` (Vitest + jsdom, fake renderer): 22 tests.
+  - `tests/js/memory/world.spec.js` (Playwright 1.49.1): 6 tests: steady state per level, 20 level switches, 15 world create/dispose cycles, reduced motion on and off.
+  - `gl-counter.js` counts live WebGL objects per context.
+  - Harness: `tests/js/harness/world/`, with its own Vite config. npm scripts: `test`, `test:memory`, `harness`.
+- Docs: `architecture.md` (3D engine), `development.md` (JS tests, adding a level, `?debug3d`), `plan.md` (Phase 2), `CLAUDE.md`.
+
+### ✅ Works (verified)
+- `npm test`: **22 passed**. `npm run test:memory`: **6 passed**, all in the `luane-3d` container (Playwright image).
+- After the fix, deltas are 0 for WebGL buffers, textures, programs and contexts and for listeners in every scenario. Heap growth: +0.2 MB steady, +0.4 MB after 20 switches, +0.6 MB after 15 recreations.
+- **Mutation check**:
+  - Disabling `events.abort()` + `forceContextLoss()` made the recreate test fail: +15 contexts, +30 window / +15 document listeners.
+  - Disabling buffer reuse in `PathCreator` failed 5 unit tests.
+- **Visual parity**: screenshots of the old code (extracted from `c90ac2c`) and the new code, 1280×800, both levels. They show the same sizes, colours, path line and lighting, and no page errors.
+- Bundle: 3D total 630 kB → 530 kB (entry 1.7 kB, three.js 470 kB, yuka + levels 53 kB, World 5 kB).
+
+### ❌ Broken / not working
+- Nothing new found. Behavior change, on purpose: past 500 px of scroll **all** squids scatter and regroup when scrolling back. Before, only the first squid scattered, for good, because the `hasSwitched` flag was shared.
+
+### ❔ Not verified
+- **Not checked on the real Laravel pages** (`/en/portfolio`, `/en/blog`). This worktree has no PHP container, so the 3D code was only run in the harness page. It should be checked on :8080 after the merge.
+- Not tested on a real GPU, on mobile, or in Safari or Firefox. The memory tests use Chromium + SwiftShader.
+- `docker compose run --rm node sh -c "npm install && npm test"` (documented in development.md) was not run. The tests ran in the Playwright container.
+- An initial 3D-texture warning or similar from SwiftShader would not show up as a page error, so it was not checked.
+
+### Next
+- Merge `feat/3d-cleanup` into `develop/blog`. On the main stack, `docker compose restart node` (new devDependencies), then look at `/en/portfolio` and `/en/blog`.
+- Add `npm test` to CI (`tests.yml`).
+- Clean up: `docker rm -f luane-3d`, `docker volume rm luane_3d_node_modules`, `git worktree remove ../PersonalLaravelWepPage-wt/3d-cleanup`. The screenshots are in `../PersonalLaravelWepPage-wt/3d-shots/`.
+
+---
+
 ## 2026-11-26: Unstyled :8080 (stale `public/hot`), temporary worktree container removed
 
 **Branch:** `claude/blog-filament-seo-migration-6c5c1d` · **Goal:** Luan saw :8080 render without CSS/JS, with CORS errors for `http://127.0.0.1:8000/@vite/client`, and asked whether `luane-fil-app` was the stack to use.
