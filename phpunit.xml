@@ -18,10 +18,16 @@
         </include>
     </source>
     <php>
-        <env name="APP_ENV" value="testing"/>
+        <!-- force: a real env var (e.g. docker run with the dev .env as env-file) must not
+             win, or RefreshDatabase wipes the dev database. Lost all local data on 2026-12-01.
+             Laravel reads $_SERVER before $_ENV, so both need it. tests/CreatesApplication.php
+             also refuses any database other than `testing`. -->
+        <server name="APP_ENV" value="testing" force="true"/>
+        <server name="DB_DATABASE" value="testing" force="true"/>
+        <env name="APP_ENV" value="testing" force="true"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_DRIVER" value="array"/>
-        <env name="DB_DATABASE" value="testing"/>
+        <env name="DB_DATABASE" value="testing" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

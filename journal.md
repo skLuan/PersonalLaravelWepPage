@@ -29,6 +29,40 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-01: Dev database wiped by a test run; restored and guarded
+
+**Branch:** `develop/blog` (main checkout) · **Goal:** Luan couldn't log in to `/admin` and `/es/blog` said "Todavía no hay publicaciones".
+
+### Done
+- **Cause (from the DB and the other session's transcript):** every table in `luane` had `create_time` 05:19:54 UTC, all 16 migrations were in batch 1, and every table was empty. The log shows `userId: 1` at 04:42 and 05:09, so the user existed until then. At 05:18:33 and 05:19:44 the squid-model session ran `docker run --env-file <main .env> … luane-app:dev php artisan test` on its worktree. That made `DB_DATABASE=luane` a real env var. `phpunit.xml`'s `<env DB_DATABASE=testing>` had no `force`, so the env var won, and `RefreshDatabase` ran `migrate:fresh` on the dev DB. The 05:20 runs switched to a filtered env file, which is why `testing` was recreated at 05:23. The previous entry does not mention this. Not a routing or merge problem.
+- **Restore:**
+  - Loaded `docker/db/init/02-production-backup.sql` (phpMyAdmin dump from 2026-11-27) into a temporary `restore_tmp` DB. Checked that the column lists match for the 8 tables, then copied `binshops_blog_*` (5 tables), `projects`, `skills` and `project_skill` into `luane`. Dropped `restore_tmp`.
+  - Ran `blog:import-binshops --pair=7:9 --pair=10:11`. The guessed languages were correct in `--dry-run`.
+  - Ran `db:seed --class=LocalAdminSeeder`.
+- **Guard:**
+  - `phpunit.xml` now forces `APP_ENV` and `DB_DATABASE` with `force="true"` on both `<server>` and `<env>`. `<env force>` alone was **not enough**: Laravel reads `$_SERVER` first, and Docker puts env vars there.
+  - `tests/CreatesApplication.php` throws if the database is not `testing` (or `:memory:`). This also covers a cached config.
+- Docs: `development.md` (no longer says that an env var wins), and a new CLAUDE.md gotcha.
+
+### ✅ Works (verified)
+- `luane` now has 13 posts (11 es, 2 en), 10 categories, 3 `seo_meta` rows, 6 projects, 4 skills and 1 admin (`admin@example.test`, id 32). `Auth::attempt` returns true and `canAccessPanel` returns true.
+- `/es/blog`, `/en/blog`, `/en/portfolio` and `/admin/login` all return 200. `/es/blog` renders 10 `<article>` elements and no "Todavía no hay".
+- `php artisan test`: **65 passed**. It also gives **65 passed** with `-e DB_DATABASE=nonexistent_db`.
+- **Mutation:** without `force` (temporary config, env var set to `nonexistent_db`, never `luane`), the guard threw `Refusing to run tests against database [nonexistent_db]`. With only `<env force>`, 64 tests failed on the guard. `luane` counts were unchanged after every run.
+
+### ❌ Broken / not working
+- **Lost for good:** anything created locally between the 2026-11-27 dump and 05:19 today. That includes the original local user (email unknown), local post edits, and translation links made in the panel beyond the two pairs above. There is no binlog or general log.
+
+### ❔ Not verified
+- Logging in through the browser (only checked with `Auth::attempt`).
+- Whether the original local import used other `--pair`/`--set` values.
+- Using `DB_DATABASE=testing_xxx` for a worktree no longer works, because the value is forced. That's on purpose. Run worktrees one at a time.
+
+### Next
+- Commit the guard (`phpunit.xml`, `tests/CreatesApplication.php`, docs).
+
+---
+
 ## 2026-12-01: Squid model (#22) replaces the cones
 
 **Branch:** `claude/3d-squids-991d12` (worktree), rebased onto `develop/blog` at `f51f2d4` and fast-forwarded into it · **Goal:** continue the 3D squid work. The next open Phase 2 item was the `.glb` model.
