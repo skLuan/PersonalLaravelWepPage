@@ -53,12 +53,12 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 | Blog models | `app/Models/{Post,Category,SeoMeta}.php`, traits `app/Models/Concerns/{HasTranslations,HasSeo}.php` |
 | Commands | `php artisan user:create <email> [--admin]` (registration is closed), `php artisan blog:import-binshops [--dry-run] [--pair=a:b] [--set=id:locale]` |
 | Locale | `app/Http/Middleware/SetLocale.php` (alias `setlocale`), `config/app.php` → `available_locales` |
-| Translations | `resources/lang/{en,es}/messages.php`, `portfolio.php`, `blog.php`. **Not** the root `lang/` folder (see gotchas) |
+| Translations | `resources/lang/{en,es}/messages.php`, `portfolio.php`, `blog.php`. Don't create a root `lang/` folder (see gotchas) |
 | Layout | `resources/views/layouts/app.blade.php`. Every page extends it. It loads GA + Clarity |
 | Components | Classes in `app/View/Components/`, Blade in `resources/views/components/` |
 | 3D entry | `resources/js/3dMain.js`. Lazy-loads the engine, creates one `World`, loads the level from `data-level` or the URL path |
 | 3D engine | `resources/js/World/` → `World.js` (the "meta game": renderer, camera, loop, input), `levels/` (`Level` base, `PortfolioLevel`, `BlogLevel`, registry), `components/` (`PathCreator`, `squid`, …), `systems/` (`Loop`, `Resizer`, `VehicleStateController`, …) |
-| JS tests | `tests/js/unit` (Vitest, `npm test`), `tests/js/memory` (Playwright memory tests, `npm run test:memory`), harness page `tests/js/harness/world` |
+| JS tests | `tests/js/unit` (Vitest, `npm test`: global UI modules + 3D engine), `tests/js/memory` (Playwright memory tests, `npm run test:memory`), harness page `tests/js/harness/world`. Both run in CI (`tests.yml`) |
 | Styles | `resources/css/app.css`, theme tokens in `tailwind.config.js` |
 
 ## Conventions
@@ -77,8 +77,8 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 - `SetLocale` removes `{locale}` from the route parameters, so controllers inside the `{locale}` group **can't** take a `$locale` argument. Use `app()->getLocale()` instead. `route()` fills in `locale` from `URL::defaults`.
 - Never call `env()` outside `config/`. Production runs `optimize` (`config:cache`), so `env()` returns `null` there. `GOOGLE_TAG_ID` and `NOTION_*` are read via `config('services.google.tag_id')` / `config('services.notion.*')`.
 - **Deploy:** every push to `main` runs the tests and then deploys to Hostinger (`.github/workflows/deploy.yml`, which calls `tests.yml`). CI and the dev image use PHP 8.4, like the server. See `docs/development.md` → Deployment.
-- Root `lang/` is ignored, because Laravel prefers `resources/lang/` when it exists.
-- `darkMode_button.js` runs on every page but the toggle only exists on single blog posts. Every other page throws a `TypeError` and never reaches `Alpine.start()`.
+- A root `lang/` folder would be ignored, because Laravel prefers `resources/lang/` when it exists. (The old one, unmodified framework defaults, was deleted 2026-11-30; English validation/auth messages come from the framework.)
+- `app.js` imports `menu_buton.js` and `darkMode_button.js` on **every** page. A module that throws at import time stops `app.js` before `Alpine.start()`, so these modules must do nothing when their elements are missing (`tests/js/unit/ui.test.js` checks it).
 - `.gitignore` excludes `*.png` and `*.jpg`, so `public/imgs/*` (profile photo, hero) is not in git.
 - `/dashboard` and `/profile` use `<x-app-layout>`, which renders `layouts/app.blade.php`. That layout uses `@yield('content')`, not `$slot`, so the Breeze page content is probably not shown (not checked in a browser).
 - Blog uploads go to `public/blog_images/` (the `blog` disk), which is untracked. Any deploy that syncs `public/` with `--delete` must exclude it.

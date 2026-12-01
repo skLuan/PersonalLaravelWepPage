@@ -39,7 +39,6 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 | `/locale/{locale}` | closure | Saves the locale in the session and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
 | `/dashboard`, `/profile` | Breeze | Auth only. |
 | `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. |
-| `/inWork` | closure | Legacy landing page; currently errors. |
 | `/api/user` | Sanctum | Laravel default. |
 
 ## Data model
@@ -114,16 +113,15 @@ World/
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
 │   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place
-│   ├── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
-│   └── material.js meshGroup.js cube/cone/sphere/cylinder.js   unused experiments
+│   └── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
 └── systems/
     ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
     ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
     ├── renderer.js                    WebGLRenderer { antialias, alpha }
     ├── VehicleStateController.js      per vehicle: own Yuka path, states "follow" / "wander"
     ├── helpers.js                     grid + axes (only with ?debug3d)
-    └── LoaderManager.js coordenatesSettler.js controls.js mathUtils.js aiVehicle.js   unused (kept for
-                                       the .glb model and DOM-driven paths, Phase 2)
+    └── LoaderManager.js coordenatesSettler.js   not used yet (kept for the .glb model and
+                                       DOM-driven paths, Phase 2)
 ```
 
 **Lifecycle:** `new World(container)` → `await world.loadLevel(PortfolioLevel)` → `world.start()`. `loadLevel()` disposes the current level first. `world.dispose()` unloads the level, removes every DOM listener (they all share one `AbortController`), disposes geometries and materials, and calls `renderer.dispose()` + `forceContextLoss()`. All of this is covered by the memory tests (see [development.md](development.md#javascript-tests)).

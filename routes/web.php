@@ -21,10 +21,6 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 require __DIR__ . '/auth.php';
 
-Route::get('/inWork', function () {
-    return view('inWork');
-});
-
 Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');

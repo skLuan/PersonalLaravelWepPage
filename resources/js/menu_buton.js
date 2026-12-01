@@ -1,46 +1,57 @@
-document.addEventListener("DOMContentLoaded", () => {
-    const menuBtn = document.querySelector("#burger-menu-btn");
+// Mobile menu (#burger-menu-btn / #mobile-menu) and back-to-top button
+// (#top-btn). Each part is optional: pages without them must not throw,
+// because app.js imports this module on every page.
+
+export function initMobileMenu(root = document) {
+    const menuBtn = root.querySelector("#burger-menu-btn");
+    const mobileMenu = root.querySelector("#mobile-menu");
+    if (!menuBtn || !mobileMenu) return false;
+
     const menuBtnIcon = menuBtn.querySelector(".icony");
-    const mobileMenu = document.querySelector("#mobile-menu");
+    const isOpen = () => menuBtn.classList.contains("border-skl-pink");
 
-    
-    const topBtn = document.querySelector("#top-btn");
-
-    function toggler() {
+    function toggle() {
         mobileMenu.classList.toggle("translate-x-full");
         mobileMenu.classList.toggle("mx-1");
-
         menuBtn.classList.toggle("border-skl-pink");
         menuBtn.classList.toggle("border-skl-purple");
-
-        menuBtnIcon.classList.toggle("text-skl-pink");
-        menuBtnIcon.classList.toggle("!text-skl-white-pink");
+        menuBtnIcon?.classList.toggle("text-skl-pink");
+        menuBtnIcon?.classList.toggle("!text-skl-white-pink");
     }
 
-    document.addEventListener("click", (e) => {
-        if (
-            !menuBtn.contains(e.target) &&
-            !mobileMenu.contains(e.target) &&
-            menuBtn.classList.contains("border-skl-pink")
-        ) {
-            console.log("yes");
-            toggler();
+    // Click outside an open menu closes it.
+    root.addEventListener("click", (e) => {
+        if (isOpen() && !menuBtn.contains(e.target) && !mobileMenu.contains(e.target)) {
+            toggle();
         }
     });
-    menuBtn.addEventListener("click", (e) => {
-        toggler();
-    });
+    menuBtn.addEventListener("click", toggle);
+    return true;
+}
 
-    window.addEventListener("scroll", () => {
-        if (window.scrollY >= window.innerHeight) {
-            topBtn.parentElement.style.transform = "translateX(0)";
-            topBtn.style.pointerEvents = "auto";
-        } else {
-            topBtn.parentElement.style.transform = "translateX(60px)";
-            topBtn.style.pointerEvents = "none";
-        }
-    });
-    topBtn.addEventListener("click", (e) => {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-});
+export function initBackToTop(root = document, win = window) {
+    const topBtn = root.querySelector("#top-btn");
+    if (!topBtn) return false;
+
+    const update = () => {
+        const visible = win.scrollY >= win.innerHeight;
+        topBtn.parentElement.style.transform = visible ? "translateX(0)" : "translateX(60px)";
+        topBtn.style.pointerEvents = visible ? "auto" : "none";
+    };
+
+    win.addEventListener("scroll", update, { passive: true });
+    topBtn.addEventListener("click", () => win.scrollTo({ top: 0, behavior: "smooth" }));
+    update();
+    return true;
+}
+
+function init() {
+    initMobileMenu();
+    initBackToTop();
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+} else {
+    init();
+}

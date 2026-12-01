@@ -142,7 +142,7 @@ Two checkouts running tests at the same time (for example a git worktree plus th
 
 ### JavaScript tests
 
-The 3D engine has two suites under `tests/js/`. They don't need Laravel or the database: a harness page (`tests/js/harness/world/`, served by `tests/js/vite.config.js`) loads the real `resources/js/3dMain.js`.
+Two suites under `tests/js/`, both run in CI (`tests.yml` jobs `js` and `memory`). They don't need Laravel or the database: a harness page (`tests/js/harness/world/`, served by `tests/js/vite.config.js`) loads the real `resources/js/3dMain.js`.
 
 ```bash
 # unit tests (Vitest + jsdom, fake renderer, ~2 s); any Node 22 container
@@ -156,7 +156,8 @@ docker run --rm --init --ipc=host -v "$PWD:/var/www" -v luane_node_modules:/var/
 npm run harness   # inside a container that publishes port 5175, with VITE_IN_DOCKER=1
 ```
 
-- **Unit** (`tests/js/unit/`): `dispose()` removes every window/document listener and frees renderer and canvas; switching levels 50× disposes every geometry and material; steering behaviors don't pile up on scroll; resize updates path and squids together and reuses the GPU buffer; reduced motion, hidden tab and the frame-step cap.
+- **Unit, global UI** (`tests/js/unit/ui.test.js`): `darkMode_button.js` and `menu_buton.js` import without errors on a page that lacks their elements (otherwise `Alpine.start()` never runs), the dark-mode toggle, the mobile menu and back-to-top.
+- **Unit, 3D** (`tests/js/unit/{world,levels}.test.js`): `dispose()` removes every window/document listener and frees renderer and canvas; switching levels 50× disposes every geometry and material; steering behaviors don't pile up on scroll; resize updates path and squids together and reuses the GPU buffer; reduced motion, hidden tab and the frame-step cap.
 - **Memory** (`tests/js/memory/world.spec.js`): after a forced GC, checks the JS heap, window/document listeners (CDP `DOMDebugger.getEventListeners`) and live WebGL buffers/textures/programs/contexts (counted by `gl-counter.js`, which wraps `create*`/`delete*`). Scenarios: 30 resizes + 50 scrolls per level, 20 level switches, 15 world create/dispose cycles, and reduced motion.
 - The Playwright npm package is pinned to **1.49.1** to match the Docker image; upgrade both together.
 - Baseline before the 2026-11-27 refactor: **one WebGL buffer leaked per resize event** (+30 after 30 resizes), heap and listeners flat.
@@ -188,7 +189,7 @@ Until 2026-11 the whole app sat inside `public_html/` behind a redirect `.htacce
 
 **Trigger:** every push to `main`, or by hand from *Actions → Deploy to Hostinger → Run workflow*.
 
-**Tests (`tests.yml`).** Runs on pull requests, pushes to `develop/**`, by hand, and as the first job of every deploy. PHP 8.4 + a MariaDB 11.4 service container (not SQLite: the old `laravel_fulltext` migration uses `FULLTEXT`). Steps: `composer install`, `key:generate`, `artisan optimize` + `optimize:clear` (fails on duplicate route names or Blade parse errors), `php artisan test`. If it fails, nothing is deployed.
+**Tests (`tests.yml`).** Runs on pull requests, pushes to `develop/**`, by hand, and as the first job of every deploy. PHP 8.4 + a MariaDB 11.4 service container (not SQLite: the old `laravel_fulltext` migration uses `FULLTEXT`). Steps: `composer install`, `key:generate`, `artisan optimize` + `optimize:clear` (fails on duplicate route names or Blade parse errors), `php artisan test`. Two parallel jobs run the JS suites: `js` (`npm test`, Node 22) and `memory` (`npm run test:memory` inside `mcr.microsoft.com/playwright:v1.49.1-noble`). If any job fails, nothing is deployed.
 
 **What the deploy job does:**
 0. Checks the secrets, the layout above (`artisan` in `HOSTINGER_DEPLOY_PATH`, `public_html -> public`, `public/storage` only pointing at `storage/app/public`) and the server's CLI PHP (fails below 8.2, warns if it isn't 8.4).

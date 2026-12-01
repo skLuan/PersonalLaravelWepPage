@@ -89,3 +89,38 @@ jobs:
 
       - name: Run tests
         run: php artisan test
+
+  # JS unit tests: global UI modules + 3D engine (Vitest, jsdom). ~2 s.
+  js:
+    name: JS unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  # 3D memory tests: heap, listeners and live WebGL objects in headless
+  # Chromium with software WebGL. The image version must match the pinned
+  # @playwright/test in package.json.
+  memory:
+    name: 3D memory tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.49.1-noble
+      options: --ipc=host
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:memory
