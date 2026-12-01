@@ -21,6 +21,12 @@ async function open(page, level) {
     await page.goto(`/world/?level=${level}`);
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 20_000 });
     await page.waitForTimeout(1500); // let shaders compile and the school settle
+    // The squid model (and its texture) must really be loaded, not the cone fallback.
+    const squid = await page.evaluate(() => {
+        const mesh = window.__3d.world.level.vehicles[0]._renderComponent;
+        return { geometry: mesh.geometry.type, textured: Boolean(mesh.material.map) };
+    });
+    expect(squid).toEqual({ geometry: 'BufferGeometry', textured: true });
     return { cdp, errors };
 }
 

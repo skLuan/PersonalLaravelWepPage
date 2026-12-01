@@ -3,14 +3,22 @@ import { World } from '../../../resources/js/World/World.js';
 import { Level } from '../../../resources/js/World/levels/Level.js';
 import { PortfolioLevel } from '../../../resources/js/World/levels/PortfolioLevel.js';
 import { BlogLevel } from '../../../resources/js/World/levels/BlogLevel.js';
-import { createFakeRenderer, nextFrame, setScrollY, stubReducedMotion, trackListeners } from './support.js';
+import {
+    createFakeRenderer,
+    fakeSquidGLTF,
+    loadFakeModel,
+    nextFrame,
+    setScrollY,
+    stubReducedMotion,
+    trackListeners,
+} from './support.js';
 
 let container;
 let listeners;
 let motion;
 
 function makeWorld(options = {}) {
-    return new World(container, { createRenderer: createFakeRenderer, ...options });
+    return new World(container, { createRenderer: createFakeRenderer, loadModel: loadFakeModel, ...options });
 }
 
 /** Every geometry/material under the level root, to check they get disposed. */
@@ -114,6 +122,73 @@ describe('Level switching', () => {
         const meshes = level.vehicles.map((v) => v._renderComponent);
         expect(new Set(meshes.map((m) => m.geometry)).size).toBe(1);
         expect(new Set(meshes.map((m) => m.material)).size).toBe(1);
+        world.dispose();
+    });
+});
+
+describe('Squid model', () => {
+    it('uses the loaded model, all of its parts in one geometry', async () => {
+        const gltf = fakeSquidGLTF();
+        const world = makeWorld({ loadModel: async () => gltf });
+        const level = await world.loadLevel(PortfolioLevel);
+        const mesh = level.vehicles[0]._renderComponent;
+
+        // 3 boxes × 24 vertices (the 2025 attempt only showed children[0]).
+        expect(mesh.geometry.getAttribute('position').count).toBe(3 * 24);
+        expect(mesh.material).toBe(gltf.material);
+        expect(mesh.matrixAutoUpdate).toBe(false);
+        world.dispose();
+    });
+
+    it('loads the model once per level, not once per squid', async () => {
+        const loadModel = vi.fn(loadFakeModel);
+        const world = makeWorld({ loadModel });
+        const level = await world.loadLevel(PortfolioLevel);
+
+        expect(level.vehicles.length).toBeGreaterThan(1);
+        expect(loadModel).toHaveBeenCalledTimes(1);
+        expect(loadModel).toHaveBeenCalledWith(PortfolioLevel.config.squids.model.url);
+        world.dispose();
+    });
+
+    it('frees the model geometry, material and texture when the level goes', async () => {
+        const gltf = fakeSquidGLTF();
+        const world = makeWorld({ loadModel: async () => gltf });
+        const level = await world.loadLevel(PortfolioLevel);
+        const { items, disposed } = disposablesOf(level);
+        let textureDisposed = false;
+        gltf.map.addEventListener('dispose', () => (textureDisposed = true));
+
+        await world.loadLevel(BlogLevel);
+
+        expect(items.size).toBeGreaterThan(0);
+        expect([...items].every((item) => disposed.has(item))).toBe(true);
+        expect(textureDisposed).toBe(true);
+        world.dispose();
+    });
+
+    it('falls back to cones when the model fails to load', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const world = makeWorld({ loadModel: () => Promise.reject(new Error('404')) });
+        const level = await world.loadLevel(PortfolioLevel);
+
+        expect(level.vehicles[0]._renderComponent.geometry.type).toBe('ConeGeometry');
+        expect(level.vehicles).toHaveLength(PortfolioLevel.config.squids.count);
+        expect(warn).toHaveBeenCalledOnce();
+        world.dispose();
+    });
+
+    it('uses cones without loading anything when a level has no model', async () => {
+        class ConeLevel extends PortfolioLevel {
+            static id = 'cones';
+            static config = { ...PortfolioLevel.config, squids: { ...PortfolioLevel.config.squids, model: null } };
+        }
+        const loadModel = vi.fn(loadFakeModel);
+        const world = makeWorld({ loadModel });
+        const level = await world.loadLevel(ConeLevel);
+
+        expect(loadModel).not.toHaveBeenCalled();
+        expect(level.vehicles[0]._renderComponent.geometry.type).toBe('ConeGeometry');
         world.dispose();
     });
 });

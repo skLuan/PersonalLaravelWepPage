@@ -2,6 +2,7 @@ import { ConeGeometry, Group, MathUtils, MeshStandardMaterial } from "three";
 import * as YUKA from "yuka";
 import { PathCreator } from "../components/PathCreator.js";
 import { createSquid } from "../components/squid.js";
+import { disposeTexture, loadSquidModel } from "../components/squidModel.js";
 
 /**
  * A level is what one page shows inside the shared World: its own objects,
@@ -24,7 +25,20 @@ class Level {
         /** Optional waypoints for viewports up to `narrowMaxWidth` px wide. */
         narrowWaypoints: null,
         narrowMaxWidth: 500,
-        squids: { count: 5, color: "#DC105F", radius: 1, height: 5, segments: 16, maxSpeed: 5 },
+        squids: {
+            count: 5,
+            maxSpeed: 5,
+            /**
+             * The squid model (see components/squidModel.js). `length` is in
+             * world units along the swim direction. Set `model: null` for cones.
+             */
+            model: { url: "/3d_meshes/giant-squid/source/squid_mini2.glb", length: 6, rotateY: 0 },
+            // Fallback cone, used when there's no model or it fails to load.
+            color: "#DC105F",
+            radius: 1,
+            height: 5,
+            segments: 16,
+        },
         /**
          * Spawn area (x and z ranges). The old code meant [-17, 17] × [-38, -30]
          * but called randFloatSpread(-17, 17), which takes one argument (the
@@ -56,10 +70,7 @@ class Level {
         this.root.add(this.path.lines);
         this.disposables.push(this.path);
 
-        const geometry = new ConeGeometry(squids.radius, squids.height, squids.segments, squids.segments);
-        geometry.rotateX(Math.PI * 0.5);
-        const material = new MeshStandardMaterial({ color: squids.color });
-        this.disposables.push(geometry, material);
+        const { geometry, material } = await this.squidAsset();
 
         for (let i = 0; i < squids.count; i++) {
             const vehicle = createSquid(geometry, material, { maxSpeed: squids.maxSpeed });
@@ -76,6 +87,33 @@ class Level {
         }
 
         this.world.scene.add(this.root);
+    }
+
+    /**
+     * Geometry + material shared by every squid of this level (and registered
+     * in `disposables`). The model if it loads, otherwise a cone.
+     */
+    async squidAsset() {
+        const { squids } = this.config;
+        if (squids.model?.url) {
+            try {
+                const model = await loadSquidModel(squids.model.url, { ...squids.model, load: this.world.loadModel });
+                this.disposables.push(
+                    model.geometry,
+                    model.material,
+                    ...model.textures.map((texture) => ({ dispose: () => disposeTexture(texture) }))
+                );
+                return model;
+            } catch (error) {
+                console.warn("[3d] squid model not loaded, using cones:", error);
+            }
+        }
+
+        const geometry = new ConeGeometry(squids.radius, squids.height, squids.segments, squids.segments);
+        geometry.rotateX(Math.PI * 0.5);
+        const material = new MeshStandardMaterial({ color: squids.color });
+        this.disposables.push(geometry, material);
+        return { geometry, material };
     }
 
     waypointsFor(width) {

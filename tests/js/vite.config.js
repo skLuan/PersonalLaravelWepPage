@@ -7,6 +7,8 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export default defineConfig({
     root: fileURLToPath(new URL('./harness', import.meta.url)),
+    // Laravel's public/ (squid model at /3d_meshes/…), served as in the app.
+    publicDir: `${repoRoot}public`,
     resolve: {
         alias: [
             // Legacy code imports "/node_modules/three/…", which the app's Vite

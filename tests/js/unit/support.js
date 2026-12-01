@@ -1,4 +1,25 @@
 // Test doubles for the 3D unit tests.
+import { BoxGeometry, DataTexture, Group, Mesh, MeshStandardMaterial } from 'three';
+
+/**
+ * Stands in for GLTFLoader (jsdom can't fetch or decode a .glb). Like
+ * squid_mini2.glb: several box meshes, each with its own transform, sharing
+ * one textured material. Overall 1 wide (x), 1 high (y), 7 long (z: -2.5..4.5).
+ */
+export function fakeSquidGLTF() {
+    const map = new DataTexture(new Uint8Array([220, 16, 95, 255]), 1, 1);
+    const material = new MeshStandardMaterial({ map });
+    const scene = new Group();
+    for (const z of [-2, 0, 4]) {
+        const mesh = new Mesh(new BoxGeometry(1, 1, 1), material);
+        mesh.position.set(0, 0, z);
+        scene.add(mesh);
+    }
+    return { scene, material, map };
+}
+
+/** A World `loadModel` that resolves to a fresh fake glTF each time. */
+export const loadFakeModel = async () => fakeSquidGLTF();
 
 /** Stands in for THREE.WebGLRenderer (jsdom has no WebGL). */
 export function createFakeRenderer() {

@@ -29,6 +29,43 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-01: Squid model (#22) replaces the cones
+
+**Branch:** `claude/3d-squids-991d12` (worktree), rebased onto `develop/blog` at `f51f2d4` and fast-forwarded into it · **Goal:** continue the 3D squid work. The next open Phase 2 item was the `.glb` model.
+
+### Done
+- **Cause of the 2025 "flicker" attempt** (b8d441e): `squid_mini2.glb` is **50 separate box meshes** (Blender export, no hierarchy, one shared `MASK` + double-sided material with a 1.4 kB pixel-art texture). The old code took `gltf.scene.children[0]`, which is one box. It loaded the file once per squid and set a scale that Yuka then overwrote.
+- New `components/squidModel.js`: loads the glTF once per level (GLTFLoader + `LoaderManager`), bakes every part's node transform into one merged `BufferGeometry`, centres it and scales its z length to `config.squids.model.length` (6; the cones were 5). The result is one mesh per squid: 6 draw calls for 5 squids + the path line.
+- `Level.squidAsset()`: model or, if it fails or `model: null`, the old cone with a `console.warn`. Geometry, material and texture go into `disposables`. The texture is freed with `dispose()` plus `ImageBitmap.close()`.
+- `World` has a new `loadModel` option (injectable glTF loader, for tests). The harness Vite config serves Laravel's `public/`.
+- Tests:
+  - New `squidModel.test.js` (6 tests).
+  - 5 new tests in `world.test.js`: all parts in one geometry, one load per level, texture freed on switch, cone fallback, `model: null`.
+  - The memory spec now fails if the real textured model isn't the one loaded.
+- Docs: `architecture.md` (squids, file map), `development.md` (JS tests), `plan.md` (#22 ticked, new colour item, bundle note).
+
+### ✅ Works (verified)
+- `npm test` **42 passed** (node:22 container). `npm run test:memory` **6 passed** (Playwright 1.49.1 image). GL deltas are 0 for buffers and textures in every scenario. Heap: +0.2 MB steady, +0.7 MB after 20 switches, +0.8 MB after 15 recreations (limits 1/2/3).
+- **Mutation:** with the texture dispose disabled, the memory test showed **+20 textures** after 20 switches and failed, and the unit test failed too. Reverted.
+- **Orientation:** the camera's screen-up is world −z, the vehicle heading was (−0.13, −0.99), and the mantle is drawn at the top. So the squids swim mantle-first with the tentacles trailing, and no `rotateY` is needed.
+- **Real Laravel pages** (:8080 main stack, with this worktree's Vite inside the Playwright container serving the page's `localhost:5174` assets): on `/en/portfolio` (light and dark) and `/es/blog` (dark), the `.glb` returned 200 from Laravel, 5 textured squids (1800 vertices each) were drawn, and there were **0 page errors or warnings**. Screenshots were saved in the session scratchpad, not in the repo.
+- **After rebasing onto `develop/blog`** (worktree, before the fast-forward): `npm test` 42 passed, `npm run test:memory` 6 passed, `vite build` OK. PHP in a throwaway `luane-app:dev` container run as CI does (`.env.example` → `.env`, `key:generate`, DB `testing` on the stack's MariaDB): `optimize` + `optimize:clear` OK, `php artisan test` **65 passed** on top of `f51f2d4` (64 on `e0f0de6` before that commit landed). The memory suite ran on `e0f0de6`; `f51f2d4` only touches Blade, PHP tests and docs.
+- `vite build`: 3D chunks `three.module` 518 kB + `index` (yuka, levels, GLTFLoader) 105 kB + World 5 kB + entry 1.7 kB, about 630 kB total (530 kB before), ~163 kB gzip.
+
+### ❌ Broken / not working
+- Nothing found. **Visible change:** the blog squids are now the model's red, not purple (the level colour only applies to the cone fallback). Added to `plan.md` as a decision.
+
+### ❔ Not verified
+- **Flicker on a real GPU.** Only SwiftShader screenshots (stills) were checked, and they showed no z-fighting. The original flicker was never reproduced, so it's a guess that it came from the single-box/scale bug.
+- Mobile, Safari, Firefox. Whether `length: 6` looks right at phone widths.
+- The new memory-spec assertion and harness `publicDir` have not run on GitHub Actions yet.
+
+### Next
+- Decide the blog squid colour.
+- Remaining Phase 2: scroll-driven paths (`.to-path`), per-page levels (home, single post).
+
+---
+
 ## 2026-12-01: Theme toggle and language switcher in a mobile header; privacy page overflow
 
 **Branch:** `develop/blog` (main checkout) · **Goal:** Luan's screenshot: move both controls out of the burger menu into the top bar on mobile.

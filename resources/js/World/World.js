@@ -25,9 +25,15 @@ class World {
      * @param {boolean} [options.debug] grid/axes helpers + click logger (?debug3d)
      * @param {number} [options.maxPixelRatio]
      * @param {() => import('three').WebGLRenderer} [options.createRenderer] injectable for tests
+     * @param {(url: string) => Promise<{ scene: import('three').Object3D }>} [options.loadModel]
+     *   glTF loader for level models; injectable for tests (default: GLTFLoader)
      */
-    constructor(container, { debug = false, maxPixelRatio = 1.5, createRenderer: makeRenderer = createRenderer } = {}) {
+    constructor(
+        container,
+        { debug = false, maxPixelRatio = 1.5, createRenderer: makeRenderer = createRenderer, loadModel } = {}
+    ) {
         this.container = container;
+        this.loadModel = loadModel;
         this.debug = debug;
         this.level = null;
         this.running = false;

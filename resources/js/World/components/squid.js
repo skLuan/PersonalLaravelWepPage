@@ -8,8 +8,8 @@ function syncMatrix(entity, renderComponent) {
 
 /**
  * One squid: a Yuka vehicle whose mesh follows it.
- * Geometry and material are shared by the whole school and owned by the level.
- * (The .glb model is Phase 2 item #22.)
+ * Geometry and material are shared by the whole school and owned by the level
+ * (the .glb model from squidModel.js, or a cone if it didn't load).
  *
  * @returns {YUKA.Vehicle & { stateController: VehicleStateController }}
  */

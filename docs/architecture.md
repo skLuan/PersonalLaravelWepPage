@@ -113,15 +113,16 @@ World/
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
 │   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place
-│   └── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
+│   ├── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
+│   └── squidModel.js                  loads the .glb, bakes its parts into one geometry (+ material)
 └── systems/
     ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
     ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
     ├── renderer.js                    WebGLRenderer { antialias, alpha }
     ├── VehicleStateController.js      per vehicle: own Yuka path, states "follow" / "wander"
     ├── helpers.js                     grid + axes (only with ?debug3d)
-    └── LoaderManager.js coordenatesSettler.js   not used yet (kept for the .glb model and
-                                       DOM-driven paths, Phase 2)
+    ├── LoaderManager.js               shared THREE.LoadingManager (used by squidModel.js)
+    └── coordenatesSettler.js          not used yet (kept for DOM-driven paths, Phase 2)
 ```
 
 **Lifecycle:** `new World(container)` → `await world.loadLevel(PortfolioLevel)` → `world.start()`. `loadLevel()` disposes the current level first. `world.dispose()` unloads the level, removes every DOM listener (they all share one `AbortController`), disposes geometries and materials, and calls `renderer.dispose()` + `forceContextLoss()`. All of this is covered by the memory tests (see [development.md](development.md#javascript-tests)).
@@ -130,7 +131,7 @@ World/
 
 **Camera:** top-down at `(0, level.config.camera.height, 0)` = `(0, 120, 0)`. Its `z` is `scrollY × 0.03`, so the scene "travels" with the page.
 
-**Squids:** a level creates 5 squids at random positions, sharing one cone geometry and one material. Each vehicle has its own copy of the level's waypoints (Yuka paths keep a per-path "current waypoint" index), and four behaviours created once: follow path, wander, separation and cohesion. Scrolling past `scatterScrollY` (500 px) switches every squid to "wander" (only wander active); scrolling back switches them to "follow". A level can define `narrowWaypoints` for viewports ≤ 500 px; on resize the path line and every vehicle switch together.
+**Squids:** a level creates 5 squids at random positions, sharing one geometry and one material. The model is `public/3d_meshes/giant-squid/source/squid_mini2.glb` (`config.squids.model`): 50 box meshes with one textured material. `squidModel.js` loads it once per level (GLTFLoader), applies each part's node transform, merges them into one `BufferGeometry` (one draw call per squid), centres it and scales its z length to `model.length` (6). The file is already oriented for Yuka (+z forward), so squids swim mantle-first with the tentacles trailing. If loading fails, or a level sets `model: null`, the level uses the old cone (`color`, `radius`, `height`) and logs a warning. The level frees the model's geometry, material and texture in `dispose()`; `World` takes a `loadModel` option so unit tests can pass a fake glTF. Each vehicle has its own copy of the level's waypoints (Yuka paths keep a per-path "current waypoint" index), and four behaviours created once: follow path, wander, separation and cohesion. Scrolling past `scatterScrollY` (500 px) switches every squid to "wander" (only wander active); scrolling back switches them to "follow". A level can define `narrowWaypoints` for viewports ≤ 500 px; on resize the path line and every vehicle switch together.
 
 **Add a level:** create `levels/HomeLevel.js` extending `Level` with `static id = "home"` and a `static config`, register it in `levels/index.js`, and render `<div id="scene-container" data-level="home">` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
 
