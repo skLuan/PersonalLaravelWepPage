@@ -1,4 +1,6 @@
-@props(['currentLocale' => null])
+{{-- variant="dropdown" (desktop navbar, one per page: fixed ids + script)
+     variant="inline"   (mobile menu: plain links, can repeat, no script) --}}
+@props(['currentLocale' => null, 'variant' => 'dropdown'])
 
 @php
     $currentLocale = $currentLocale ?? app()->getLocale();
@@ -9,6 +11,24 @@
     ];
 @endphp
 
+@if ($variant === 'inline')
+<div class="flex items-center gap-2" data-language-switcher="inline">
+    <iconify-icon icon="tabler:language" class="text-xl text-skl-pink" aria-hidden="true"></iconify-icon>
+    <ul class="flex items-center gap-1" aria-label="{{ __('messages.lang.label') }}">
+        @foreach ($availableLocales as $locale)
+            <li>
+                @if ($locale === $currentLocale)
+                    <span aria-current="true" lang="{{ $locale }}"
+                        class="block px-2 py-1 rounded-sm text-sm font-bold bg-skl-purple text-skl-white-true">{{ $localeNames[$locale] ?? strtoupper($locale) }}</span>
+                @else
+                    <a href="{{ route('locale.switch', $locale) }}" hreflang="{{ $locale }}" lang="{{ $locale }}"
+                        class="block px-2 py-1 rounded-sm text-sm text-skl-pink hover:text-skl-purple transition-colors">{{ $localeNames[$locale] ?? strtoupper($locale) }}</a>
+                @endif
+            </li>
+        @endforeach
+    </ul>
+</div>
+@else
 <div class="relative inline-block">
     <button id="language-dropdown-btn"
             class="flex items-center space-x-2 px-3 py-2 text-sm font-medium text-skl-pink hover:text-skl-purple transition-all rounded-md focus:outline-none focus:ring-2 focus:ring-skl-purple"
@@ -103,3 +123,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+@endif

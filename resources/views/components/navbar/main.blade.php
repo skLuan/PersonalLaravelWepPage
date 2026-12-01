@@ -49,8 +49,9 @@
                     href="{{ url('/portfolio') }}" {{ $current(request()->routeIs('portfolio')) }}>{{ __('messages.nav.portfolio') }}</a>
             </li>
         </ul>
-        <div class="p-1 pt-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-1 pt-2">
             <x-darkmode-button />
+            <x-language-switcher variant="inline" />
         </div>
         <p id="mobile-social-heading" class="pb-2 pt-2 font-bold">{{ __('messages.footer.follow_me') }}</p>
         <ul class="flex flex-row flex-wrap gap-2" aria-labelledby="mobile-social-heading">

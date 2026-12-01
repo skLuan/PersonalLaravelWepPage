@@ -97,7 +97,7 @@ Design and reasoning: [design-blog-filament-seo.md](design-blog-filament-seo.md)
 - [ ] **Hero section**: the `#hero` section is empty, so decide what goes there or remove it.
 - [x] **Blog localization** (#8): `/{locale}/blog/*` index, post, category, search and RSS feed all work, and the language switcher keeps the page. Done 2026-11-25 (fixes #27–#30). The `BlogPost`/`BlogCategories` models from `develop/multilang` were removed, because binshops never reads the `blog_post_model` config key; `URL::defaults` does their job.
 - [ ] **Translate blog content**: posts have a single language. Showing an `es` version of a post needs a translation model (binshops has no translation support), or a `locale` column and a filter.
-- [ ] **Language switcher everywhere**: show it in the mobile menu too (today it is desktop-only), and keep the current path when switching.
+- [x] **Language switcher everywhere**: desktop dropdown + `variant="inline"` in the mobile menu (next to the theme toggle); switching keeps the current path (since 2026-11-25). Done 2026-12-01. Note: a blog post/category whose slug differs per language may 404 after switching, because only the prefix changes; use the post's `hreflang` translation links there.
 - [ ] **Translate the remaining UI**: project CRUD views (currently hard-coded Spanish), blog chrome and privacy policy.
 - [ ] **Real social links** (#24): replace the placeholders in the navbar and footer JSON-LD with config values.
 - [ ] **Per-page `<title>` and meta** (#23): the layout should use `$title`, plus meta descriptions, Open Graph, `hreflang` alternates and a sitemap.

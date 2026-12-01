@@ -29,6 +29,26 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-01: Language switcher in the mobile menu
+
+**Branch:** `develop/blog` (main checkout, directly) · **Goal:** Luan's screenshot of `/es/blog/category/memento-mori` at 402 px: there was no way to change language on mobile.
+
+### Done
+- `<x-language-switcher>` takes `variant="inline"`. It renders a language icon plus every locale as a plain link (`hreflang`, `lang`), with the current one shown as a highlighted span with `aria-current="true"`. It has no ids and no script, so it can repeat. The default dropdown variant is unchanged (desktop only, once per page).
+- Mobile menu: it now sits in one row with the dark-mode toggle (`flex-wrap`).
+- `tests/Feature/NavigationTest.php`: on `/es`, `/en/portfolio` and `/es/blog`, the mobile menu (isolated from the HTML) contains the inline switcher, marks the current locale and links to the other one. A second test checks the desktop dropdown is rendered exactly once.
+- Docs: `plan.md` (ticked "Language switcher everywhere"), `architecture.md`.
+
+### ✅ Works (verified)
+- `php artisan optimize` OK, `php artisan test` **64 passed**.
+- Browser on :8080, 402×874 mobile emulation (touch):
+  - On `/es/blog/category/memento-mori` and `/es/blog`, opening the menu shows the switcher with "Español" current. Tapping "English" leads to `/en/blog/category/memento-mori` (200, `lang="en"`) and `/en/blog` (200). No page errors. Screenshot: `../PersonalLaravelWepPage-wt/checks/shots/mobile-lang-*.png`.
+
+### ❔ Not verified
+- Categories and posts whose slugs differ between languages: the switcher only swaps the prefix, so those may 404. `memento-mori` happens to exist in both. This is the same behaviour as the desktop dropdown; noted in the plan.
+
+---
+
 ## 2026-11-30: Merge `a11y/semantic-review` into `develop/blog`
 
 **Branch:** `develop/blog` (main checkout switched from `a11y/semantic-review`) · **Goal:** get all the changes into `develop/blog`: the accessibility work (`90d7a04`) and the dark-mode/images/Breeze cleanup (`9546b98`).

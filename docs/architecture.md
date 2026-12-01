@@ -80,7 +80,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 - `config/app.php`: `locale = en`, `fallback_locale = en`, `available_locales = ['en', 'es']`.
 - The `SetLocale` middleware (alias `setlocale`) runs on the `{locale}`-prefixed group and the unprefixed fallback group. It sets `App::setLocale()`, saves the locale in the session, and sets `URL::defaults(['locale' => …])`, so `route('blog.show', ['post' => $slug])` works without passing a locale. It also **removes `locale` from the route parameters** (`forgetParameter`), because Laravel passes route parameters to controllers by position: `BlogController::show(string $slug)` gets the slug, not `es`.
 - Strings live in `resources/lang/{en,es}/messages.php` (nav, home, footer, language switcher), `portfolio.php` and `blog.php`. The keys are flat with dots (`'hero.name'`).
-- `<x-language-switcher />` lists the other locales and links to `route('locale.switch', $locale)`.
+- `<x-language-switcher />` links to `route('locale.switch', $locale)`. Default `variant="dropdown"` (desktop navbar): fixed ids and an inline script, so render it **once** per page. `variant="inline"` (mobile menu): every locale as a plain link, the current one marked `aria-current`; safe to repeat. `NavigationTest` checks both.
 - The layout sets `<html lang dir>`, with RTL support ready for `ar`, `he`, `fa` and `ur`.
 - Blog content is localized per row (see Blog). `develop/multilang` is superseded and should not be merged.
 
