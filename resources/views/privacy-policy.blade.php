@@ -4,7 +4,8 @@
 @extends('layouts.app', ['title' => $title])
 
 @section('content')
-    <section aria-labelledby="privacy-heading" class="m-2 mx-4 lg:w-8/12 lg:mx-auto">
+    {{-- [overflow-wrap:anywhere]: the long URLs below made the page wider than a phone --}}
+    <section aria-labelledby="privacy-heading" class="m-2 mx-4 lg:w-8/12 lg:mx-auto [overflow-wrap:anywhere]">
         <h1 id="privacy-heading">Privacy Policy</h1>
         <p><time datetime="2025-09-04">Last updated: September 4, 2025</time></p>
 

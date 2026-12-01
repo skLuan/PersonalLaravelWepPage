@@ -1,0 +1,339 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { World } from '../../../resources/js/World/World.js';
+import { Level } from '../../../resources/js/World/levels/Level.js';
+import { PortfolioLevel } from '../../../resources/js/World/levels/PortfolioLevel.js';
+import { BlogLevel } from '../../../resources/js/World/levels/BlogLevel.js';
+import {
+    createFakeRenderer,
+    fakeSquidGLTF,
+    loadFakeModel,
+    nextFrame,
+    setScrollY,
+    stubReducedMotion,
+    trackListeners,
+} from './support.js';
+
+let container;
+let listeners;
+let motion;
+
+function makeWorld(options = {}) {
+    return new World(container, { createRenderer: createFakeRenderer, loadModel: loadFakeModel, ...options });
+}
+
+/** Every geometry/material under the level root, to check they get disposed. */
+function disposablesOf(level) {
+    const items = new Set();
+    level.root.traverse((object) => {
+        if (object.geometry) items.add(object.geometry);
+        if (object.material) items.add(object.material);
+    });
+    const disposed = new Set();
+    items.forEach((item) => item.addEventListener('dispose', () => disposed.add(item)));
+    return { items, disposed };
+}
+
+beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+    motion = stubReducedMotion(false);
+    setScrollY(0);
+    listeners = trackListeners();
+});
+
+afterEach(() => {
+    listeners.restore();
+    container.remove();
+    delete window.matchMedia;
+});
+
+describe('World lifecycle', () => {
+    it('removes every window/document listener on dispose', async () => {
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+        const world = makeWorld({ debug: true });
+        await world.loadLevel(PortfolioLevel);
+        world.start();
+        expect(listeners.count).toBeGreaterThan(0);
+
+        world.dispose();
+
+        expect(listeners.types()).toEqual([]);
+        expect(motion.listenerCount).toBe(0);
+    });
+
+    it('frees the renderer and the canvas on dispose', async () => {
+        const world = makeWorld();
+        await world.loadLevel(BlogLevel);
+        const renderer = world.renderer;
+
+        world.dispose();
+
+        expect(renderer.disposed).toBe(true);
+        expect(renderer.contextLost).toBe(true);
+        expect(container.querySelector('canvas')).toBeNull();
+        expect(world.scene.children).toHaveLength(0);
+    });
+
+    it('is safe to dispose twice and to dispose while a level is loading', async () => {
+        const world = makeWorld();
+        const loading = world.loadLevel(PortfolioLevel);
+        world.dispose();
+        await expect(loading).resolves.toBeNull();
+        expect(() => world.dispose()).not.toThrow();
+    });
+
+    it('starts a single animation loop however often start() is called', async () => {
+        const world = makeWorld();
+        await world.loadLevel(PortfolioLevel);
+        world.start();
+        const loop = world.renderer.animationLoop;
+        world.start();
+        expect(world.renderer.animationLoop).toBe(loop);
+        world.stop();
+        expect(world.renderer.animationLoop).toBeNull();
+        world.dispose();
+    });
+});
+
+describe('Level switching', () => {
+    it('frees all of a level when switching, 50 times in a row', async () => {
+        const world = makeWorld();
+        await world.loadLevel(PortfolioLevel);
+        const baseChildren = world.scene.children.length;
+
+        for (let i = 0; i < 50; i++) {
+            const previous = world.level;
+            const { items, disposed } = disposablesOf(previous);
+
+            await world.loadLevel(i % 2 ? PortfolioLevel : BlogLevel);
+
+            expect(disposed.size).toBe(items.size);
+            expect(previous.root.parent).toBeNull();
+            expect(previous.entityManager.entities).toHaveLength(0);
+            expect(world.scene.children).toHaveLength(baseChildren);
+            expect(world.loop.updatables).toEqual([world.level]);
+        }
+        world.dispose();
+    });
+
+    it('squids of one level share geometry and material', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(PortfolioLevel);
+        const meshes = level.vehicles.map((v) => v._renderComponent);
+        expect(new Set(meshes.map((m) => m.geometry)).size).toBe(1);
+        expect(new Set(meshes.map((m) => m.material)).size).toBe(1);
+        world.dispose();
+    });
+});
+
+describe('Squid model', () => {
+    it('uses the loaded model, all of its parts in one geometry', async () => {
+        const gltf = fakeSquidGLTF();
+        const world = makeWorld({ loadModel: async () => gltf });
+        const level = await world.loadLevel(PortfolioLevel);
+        const mesh = level.vehicles[0]._renderComponent;
+
+        // 3 boxes × 24 vertices (the 2025 attempt only showed children[0]).
+        expect(mesh.geometry.getAttribute('position').count).toBe(3 * 24);
+        expect(mesh.material).toBe(gltf.material);
+        expect(mesh.matrixAutoUpdate).toBe(false);
+        world.dispose();
+    });
+
+    it('loads the model once per level, not once per squid', async () => {
+        const loadModel = vi.fn(loadFakeModel);
+        const world = makeWorld({ loadModel });
+        const level = await world.loadLevel(PortfolioLevel);
+
+        expect(level.vehicles.length).toBeGreaterThan(1);
+        expect(loadModel).toHaveBeenCalledTimes(1);
+        expect(loadModel).toHaveBeenCalledWith(PortfolioLevel.config.squids.model.url);
+        world.dispose();
+    });
+
+    it('frees the model geometry, material and texture when the level goes', async () => {
+        const gltf = fakeSquidGLTF();
+        const world = makeWorld({ loadModel: async () => gltf });
+        const level = await world.loadLevel(PortfolioLevel);
+        const { items, disposed } = disposablesOf(level);
+        let textureDisposed = false;
+        gltf.map.addEventListener('dispose', () => (textureDisposed = true));
+
+        await world.loadLevel(BlogLevel);
+
+        expect(items.size).toBeGreaterThan(0);
+        expect([...items].every((item) => disposed.has(item))).toBe(true);
+        expect(textureDisposed).toBe(true);
+        world.dispose();
+    });
+
+    it('falls back to cones when the model fails to load', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const world = makeWorld({ loadModel: () => Promise.reject(new Error('404')) });
+        const level = await world.loadLevel(PortfolioLevel);
+
+        expect(level.vehicles[0]._renderComponent.geometry.type).toBe('ConeGeometry');
+        expect(level.vehicles).toHaveLength(PortfolioLevel.config.squids.count);
+        expect(warn).toHaveBeenCalledOnce();
+        world.dispose();
+    });
+
+    it('uses cones without loading anything when a level has no model', async () => {
+        class ConeLevel extends PortfolioLevel {
+            static id = 'cones';
+            static config = { ...PortfolioLevel.config, squids: { ...PortfolioLevel.config.squids, model: null } };
+        }
+        const loadModel = vi.fn(loadFakeModel);
+        const world = makeWorld({ loadModel });
+        const level = await world.loadLevel(ConeLevel);
+
+        expect(loadModel).not.toHaveBeenCalled();
+        expect(level.vehicles[0]._renderComponent.geometry.type).toBe('ConeGeometry');
+        world.dispose();
+    });
+});
+
+describe('Scroll', () => {
+    it('moves the camera with the scroll position and scatters past the threshold', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(PortfolioLevel);
+        const { scrollFactor } = level.config.camera;
+        const states = () => [...new Set(level.vehicles.map((v) => v.stateController.state))];
+
+        setScrollY(200);
+        expect(world.camera.position.z).toBeCloseTo(200 * scrollFactor);
+        expect(states()).toEqual(['follow']);
+
+        setScrollY(level.config.scatterScrollY + 1);
+        expect(states()).toEqual(['wander']);
+
+        setScrollY(0);
+        expect(world.camera.position.z).toBe(0);
+        expect(states()).toEqual(['follow']);
+        world.dispose();
+    });
+
+    it('keeps the number of steering behaviors constant', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(BlogLevel);
+        const counts = () => level.vehicles.map((v) => v.steering.behaviors.length);
+        const before = counts();
+
+        for (let i = 0; i < 500; i++) {
+            setScrollY(i % 2 ? 0 : 2000);
+            level.tick(1 / 60);
+        }
+
+        expect(counts()).toEqual(before);
+        world.dispose();
+    });
+});
+
+describe('Resize', () => {
+    class ResponsiveLevel extends Level {
+        static id = 'responsive';
+        static config = {
+            ...Level.config,
+            waypoints: [
+                { x: 0, y: 0, z: 0 },
+                { x: 10, y: 0, z: 0 },
+                { x: 10, y: 0, z: 10 },
+            ],
+            narrowWaypoints: [
+                { x: 0, y: 0, z: 0 },
+                { x: 2, y: 0, z: 0 },
+                { x: 2, y: 0, z: 2 },
+            ],
+        };
+    }
+
+    async function resizeTo(width) {
+        Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+        window.dispatchEvent(new Event('resize'));
+        await nextFrame();
+    }
+
+    it('switches path and squid waypoints together, reusing the GPU buffer', async () => {
+        await resizeTo(1280);
+        const world = makeWorld();
+        const level = await world.loadLevel(ResponsiveLevel);
+        const attribute = level.path.geometry.getAttribute('position');
+        let geometryDisposed = false;
+        level.path.geometry.addEventListener('dispose', () => (geometryDisposed = true));
+
+        await resizeTo(400);
+
+        expect(level.path.waypoints).toEqual(ResponsiveLevel.config.narrowWaypoints);
+        for (const vehicle of level.vehicles) {
+            const points = vehicle.stateController.path._waypoints.map(({ x, y, z }) => ({ x, y, z }));
+            expect(points).toEqual(ResponsiveLevel.config.narrowWaypoints);
+        }
+        expect(level.path.geometry.getAttribute('position')).toBe(attribute);
+        expect(Array.from(attribute.array)).toEqual([0, 0, 0, 2, 0, 0, 2, 0, 2]);
+        expect(geometryDisposed).toBe(false);
+        world.dispose();
+    });
+
+    it('coalesces a burst of resize events into one update per frame', async () => {
+        const world = makeWorld();
+        await world.loadLevel(PortfolioLevel);
+        let applied = 0;
+        const apply = world.resizer.apply.bind(world.resizer);
+        world.resizer.apply = () => {
+            applied++;
+            apply();
+        };
+
+        for (let i = 0; i < 20; i++) window.dispatchEvent(new Event('resize'));
+        await nextFrame();
+
+        expect(applied).toBe(1);
+        world.dispose();
+    });
+});
+
+describe('Motion and visibility', () => {
+    it('renders a still frame instead of animating with prefers-reduced-motion', async () => {
+        motion.matches = true;
+        const world = makeWorld();
+        await world.loadLevel(PortfolioLevel);
+        const renders = world.renderer.renders;
+
+        world.start();
+
+        expect(world.renderer.animationLoop).toBeNull();
+        expect(world.renderer.renders).toBe(renders + 1);
+
+        motion.change(false);
+        expect(world.renderer.animationLoop).toBeTypeOf('function');
+        world.dispose();
+    });
+
+    it('pauses while the tab is hidden', async () => {
+        const world = makeWorld();
+        await world.loadLevel(PortfolioLevel);
+        world.start();
+
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(world.renderer.animationLoop).toBeNull();
+
+        Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(world.renderer.animationLoop).toBeTypeOf('function');
+        world.dispose();
+    });
+
+    it('caps the frame step after a stall', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(PortfolioLevel);
+        const deltas = [];
+        level.tick = (delta) => deltas.push(delta);
+        world.loop.clock.getDelta = () => 5; // e.g. 5 s in the debugger
+
+        world.loop.tick();
+
+        expect(deltas).toEqual([world.loop.maxDelta]);
+        world.dispose();
+    });
+});

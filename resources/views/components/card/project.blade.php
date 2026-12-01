@@ -1,4 +1,4 @@
-<div class="!border-skl-purple border p-2 rounded-lg bg-skl-black-90">
+<div class="!border-skl-purple border p-2 rounded-lg bg-skl-black-90 text-skl-white">
     <figure class="bg-slate-400 h-44 w-full max-h-44 overflow-hidden rounded-md">
         <picture>
             <source media="(min-width: )" srcset=""><img src="{{ $project->image_path }}" alt="{{ $project->title }}">

@@ -1,38 +1,16 @@
-import {
-  DirectionalLight,
-  Color,
-  PointLight,
-  AmbientLight,
-  HemisphereLight,
-} from "/node_modules/three/build/three.module.js";
+import { DirectionalLight, HemisphereLight } from "three";
 
-function createDirectionalLight(intensity = 5, _color = "white") {
-  const color = new Color(_color);
-  const light = new DirectionalLight(color.getHex, intensity);
-  light.position.set(10, 10, 10);
-  return light;
+// Values reproduce what the old code actually rendered: it passed
+// `color.getHex` (a function, ignored by three.js → white) and called
+// HemisphereLight(color, 5), where 5 became the *ground colour* (0x000005)
+// and the intensity stayed at 1.
+
+function createDirectionalLight(intensity = 8, color = "white") {
+    return new DirectionalLight(color, intensity);
 }
 
-function createPointLight() {
-  const _color = "fuchsia";
-  const color = new Color(_color);
-  const light = new PointLight(color.getHexString, 500);
-  light.position.set(4, 10, 10);
-  return light;
+function createHemisphereLight({ sky = "white", ground = 0x000005, intensity = 1 } = {}) {
+    return new HemisphereLight(sky, ground, intensity);
 }
 
-function createAmbientLight(
-  ambientIntensity = 2,
-  hemisphereIntensity = 2,
-  _color = "white"
-) {
-  const color = new Color(_color);
-  const ambientLight = new AmbientLight(color.getHexString, ambientIntensity);
-  const hemisphereLight = new HemisphereLight(
-    color.getHexString,
-    hemisphereIntensity
-  );
-  return { ambientLight, hemisphereLight };
-}
-
-export { createDirectionalLight, createPointLight, createAmbientLight };
+export { createDirectionalLight, createHemisphereLight };

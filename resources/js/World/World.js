@@ -1,156 +1,180 @@
+import { Vector3 } from "three";
 import { createCamera } from "./components/camera.js";
-import { createCube, createBasicCube } from "./components/cube.js";
-import { createSphere } from "./components/sphere.js";
 import { createScene } from "./components/scene.js";
-import {
-    createAmbientLight,
-    createDirectionalLight,
-    createPointLight,
-} from "./components/lights.js";
-import { createCone } from "./components/cone.js";
-import { createControls } from "./systems/controls.js";
-import { createRenderer } from "./systems/renderer";
+import { createDirectionalLight, createHemisphereLight } from "./components/lights.js";
 import { helpers } from "./systems/helpers.js";
-import { Resizer } from "./systems/Resizer.js";
 import { Loop } from "./systems/Loop.js";
-import { createGroup, createMeshGroup } from "./components/meshGroup.js";
-import { MathUtils } from "three";
-import * as YUKA from "yuka";
-import * as THREE from "three";
-//import { loadBirds } from "./components/birds/birds.js";
+import { Resizer } from "./systems/Resizer.js";
+import { createRenderer } from "./systems/renderer.js";
 
-let camera;
-let renderer;
-let scene;
-let light;
-let loop;
-let cubeGroup;
+/**
+ * The "meta game": created once per page. It owns everything that outlives a
+ * level (renderer, camera, lights, loop, input, resize) and runs one level at
+ * a time (see levels/Level.js).
+ *
+ *   const world = new World(container);
+ *   await world.loadLevel(PortfolioLevel);
+ *   world.start();
+ *   …
+ *   world.dispose(); // frees GPU memory and every listener
+ */
 class World {
-    constructor(container) {
-        // -------------------------------- Helpers
-        const helper = helpers();
+    /**
+     * @param {HTMLElement} container
+     * @param {object} [options]
+     * @param {boolean} [options.debug] grid/axes helpers + click logger (?debug3d)
+     * @param {number} [options.maxPixelRatio]
+     * @param {() => import('three').WebGLRenderer} [options.createRenderer] injectable for tests
+     * @param {(url: string) => Promise<{ scene: import('three').Object3D }>} [options.loadModel]
+     *   glTF loader for level models; injectable for tests (default: GLTFLoader)
+     */
+    constructor(
+        container,
+        { debug = false, maxPixelRatio = 1.5, createRenderer: makeRenderer = createRenderer, loadModel } = {}
+    ) {
+        this.container = container;
+        this.loadModel = loadModel;
+        this.debug = debug;
+        this.level = null;
+        this.running = false;
+        this.disposed = false;
 
-        camera = createCamera();
-        scene = createScene();
-        renderer = createRenderer();
-        container.append(renderer.domElement);
-        // -------------------------------- Lights
-        light = createDirectionalLight(8);
+        // One controller for every DOM listener this world (and its levels)
+        // registers: dispose() → abort() removes them all.
+        this.events = new AbortController();
+        const { signal } = this.events;
+
+        this.camera = createCamera();
+        this.scene = createScene();
+        this.renderer = makeRenderer();
+        this.renderer.domElement.setAttribute("aria-hidden", "true");
+        container.append(this.renderer.domElement);
+
+        const light = createDirectionalLight(8);
         light.position.set(-10, 16, 0);
-        camera.add(light);
+        this.camera.add(light);
+        this.scene.add(this.camera, createHemisphereLight());
 
-        const { ambientLight, hemisphereLight } = createAmbientLight(8, 5);
-        const pointLightOne = createPointLight();
-        // -------------------------------- Loop Init
-        loop = new Loop(camera, scene, renderer);
-        // -------------------------------- Meshes
-        const cone = new createCone("purple", 0.2, 1.3);
-        cone.matrixAutoUpdate = false;
-
-        scene.add(camera, cone, hemisphereLight, helper);
-        // scene.add(sphere);
-
-        //------------------------- Yuka ------------
-        const vehicle = new YUKA.Vehicle();
-        vehicle.setRenderComponent(cone, sync);
-        //vehicle.rotateTo (MathUtils.degToRad(90));
-
-        function sync(entity, renderComponent) {
-            renderComponent.matrix.copy(entity.worldMatrix);
-        }
-
-        const path = new YUKA.Path();
-        path.add(new YUKA.Vector3(-4, 0, 4));
-        path.add(new YUKA.Vector3(-6, 0, 0));
-        path.add(new YUKA.Vector3(-4, 0, -4));
-        path.add(new YUKA.Vector3(0, 0, 0));
-        path.add(new YUKA.Vector3(4, 0, -4));
-        path.add(new YUKA.Vector3(6, 0, 0));
-        path.add(new YUKA.Vector3(4, 0, 4));
-        path.add(new YUKA.Vector3(0, 0, 6));
-
-        path.loop = true;
-
-        vehicle.position.copy(path.current());
-        const followPathBehivor = new YUKA.FollowPathBehavior(path, 0.5);
-        vehicle.steering.add(followPathBehivor);
-        const onPathBehavior = new YUKA.OnPathBehavior(path);
-        vehicle.steering.add(onPathBehavior);
-
-        const entityManager = new YUKA.EntityManager();
-        entityManager.add(vehicle);
-
-        const position = [];
-        for (let i = 0; i < path._waypoints.length; i++) {
-            const waypoint = path._waypoints[i];
-            position.push(waypoint.x, waypoint.y, waypoint.z);
-        }
-        const lineGeometry = new THREE.BufferGeometry();
-        lineGeometry.setAttribute(
-            "position",
-            new THREE.Float32BufferAttribute(position, 3)
-        );
-        const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
-        const lines = new THREE.LineLoop(lineGeometry, lineMaterial);
-        scene.add(lines);
-
-        const time = new YUKA.Time();
-
-        entityManager.tick = (delta) => {
-            // add tick metod to push to loop
-            const deltaYuka = time.update().getDelta();
-            entityManager.update(deltaYuka);
-        };
-
-        // -------------------------------- Obtener el elemento <main>
-        const mainEl = document.querySelector("main");
-        if (mainEl) {
-            let mainTopPosition = window.pageYOffset; // Posición absoluta en el documento
-            // Configura la cámara en una posición fija
-            camera.position.set(0, 30, mainTopPosition*0.005); // Escala la altura (ajusta el factor 0.01 según necesidad)
-            camera.lookAt(0, 0, 0);
-            document.addEventListener("scroll", () => {
-                mainTopPosition = window.pageYOffset; // Posición absoluta en el documento
-                camera.position.z = mainTopPosition * 0.005; // Escala la altura (ajusta el factor 0.01 según necesidad)
-            });
-        } else {
-            console.warn(
-                "Elemento <main> no encontrado, usando valor por defecto"
-            );
-            mainTopPosition = 500; // Valor por defecto
-        }
-
-        loop.updatables.push(camera, cone, entityManager);
-
-        const resizer = new Resizer(container, camera, renderer);
-    }
-
-    async init() {
-        //await loadBirds();
-    }
-
-    keyBoardKeys() {
-        window.addEventListener("keypress", (e) => {
-            // console.log(e.key);
-            switch (e.key) {
-                case " ":
-                    console.log("espacio");
-                    cubeGroup.visible = !cubeGroup.visible;
-                    break;
-                default:
-                    break;
-            }
+        this.loop = new Loop(this.camera, this.scene, this.renderer);
+        this.resizer = new Resizer(container, this.camera, this.renderer, {
+            maxPixelRatio,
+            signal,
+            onResize: (width, height) => {
+                this.level?.onResize?.(width, height);
+                if (!this.loop.running) this.loop.render();
+            },
         });
+
+        window.addEventListener("scroll", () => this.#onScroll(), { passive: true, signal });
+        document.addEventListener("visibilitychange", () => this.#syncLoop(), { signal });
+
+        this.motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
+        this.motionQuery?.addEventListener?.("change", () => this.#syncLoop(), { signal });
+
+        if (debug) this.#enableDebug(signal);
     }
-    render() {
-        renderer.render(scene, camera);
+
+    get viewport() {
+        return { width: this.resizer.width, height: this.resizer.height };
     }
+
+    get reducedMotion() {
+        return Boolean(this.motionQuery?.matches);
+    }
+
+    /**
+     * Unload the current level (if any) and load a new one.
+     * @param {typeof import('./levels/Level.js').Level} LevelClass
+     */
+    async loadLevel(LevelClass) {
+        this.unloadLevel();
+        const level = new LevelClass(this);
+        await level.load();
+        if (this.disposed) {
+            level.dispose();
+            return null;
+        }
+        this.level = level;
+        this.loop.updatables = [level];
+
+        const { height } = level.config.camera;
+        this.camera.position.set(0, height, 0);
+        this.camera.lookAt(0, 0, 0);
+        this.#onScroll();
+        level.tick(0); // place the agents before the first frame
+        this.loop.render();
+        return level;
+    }
+
+    unloadLevel() {
+        if (!this.level) return;
+        this.loop.updatables = [];
+        this.level.dispose();
+        this.level = null;
+    }
+
     start() {
-        this.keyBoardKeys();
-        loop.start();
+        this.running = true;
+        this.#syncLoop();
     }
+
     stop() {
-        loop.stop();
+        this.running = false;
+        this.#syncLoop();
+    }
+
+    dispose() {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.stop();
+        this.unloadLevel();
+        this.events.abort();
+
+        this.scene.traverse((object) => {
+            object.geometry?.dispose?.();
+            object.material?.dispose?.();
+            object.dispose?.(); // lights, helpers
+        });
+        this.scene.clear();
+        this.renderer.dispose();
+        this.renderer.forceContextLoss?.();
+        this.renderer.domElement.remove();
+    }
+
+    /** Animate only while started, visible, and motion is allowed. */
+    #syncLoop() {
+        const animate = this.running && !this.disposed && document.visibilityState !== "hidden" && !this.reducedMotion;
+        if (animate) {
+            this.loop.start();
+        } else {
+            this.loop.stop();
+            if (this.running && !this.disposed) this.loop.render(); // still frame
+        }
+    }
+
+    #onScroll() {
+        const scrollY = window.scrollY || 0;
+        const level = this.level;
+        if (!level) return;
+        this.camera.position.z = scrollY * level.config.camera.scrollFactor;
+        level.onScroll?.(scrollY);
+        if (!this.loop.running && this.running) this.loop.render();
+    }
+
+    #enableDebug(signal) {
+        this.scene.add(helpers());
+        // On document: the canvas sits behind <main> and never gets the click.
+        document.addEventListener(
+            "click",
+            (event) => {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+                console.info("[3d] world position", new Vector3(x, 0, y).unproject(this.camera));
+            },
+            { signal }
+        );
+        console.info("[3d] debug on", this);
     }
 }
 

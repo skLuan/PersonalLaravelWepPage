@@ -7,18 +7,19 @@
 
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    <title>{{ isset($title) && $title ? $title . ' · ' . config('app.name', 'Laravel') : config('app.name', 'Laravel') }}</title>
 
     <script>
-        // On page load, apply saved theme or default to system
-        if (
-            localStorage.theme === "dark" ||
-            (!("theme" in localStorage) && window.matchMedia("(prefers-color-scheme: dark)").matches)
-        ) {
-            document.documentElement.classList.add("dark");
-        } else {
-            document.documentElement.classList.remove("dark");
-        }
+        // Apply the theme before paint. localStorage.theme is shared with the
+        // Filament admin: "dark" | "light" | "system" (or missing) = follow the OS.
+        // Keep in sync with resources/js/darkMode_button.js.
+        (function () {
+            var theme = null;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            var dark = theme === "dark" ||
+                (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.classList.toggle("dark", dark);
+        })();
     </script>
 
 
@@ -32,7 +33,7 @@
         rel="stylesheet">
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if (request()->routeIs('portfolio*') || request()->routeIs('binshopsblog*'))
+    @if (request()->routeIs('portfolio*') || request()->routeIs('blog.*'))
         @vite(['resources/js/3dMain.js'])
     @endif
     <!-- Google tag (gtag.js) -->
@@ -64,10 +65,14 @@
 </head>
 
 <body class="antialiased bg-skl-white text-skl-black dark:text-skl-white dark:bg-skl-black font-skl-nunito">
+    <a href="#main-content"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-skl-purple focus:text-skl-white-true focus:rounded-sm">
+        {{ __('messages.a11y.skip_to_content') }}
+    </a>
     <div id="app" class="relative">
         <x-navbar.main />
 
-        <main class="py-4 !pb-20 max-w-[1400px] mx-auto lg:pt-28">
+        <main id="main-content" tabindex="-1" class="focus:outline-none py-4 !pb-20 max-w-[1400px] mx-auto lg:pt-28">
             @yield('content')
         </main>
         <x-footer />

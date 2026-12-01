@@ -21,8 +21,8 @@
                     <H2 class="pt-0 pb-2 w-fit bg-skl-black-50 shadow p-1">{{ __('portfolio.hero.name') }}</H2>
                 </span>
                 <div class="m-1 mr-0 flex flex-col text-2xl mt-2">
-                    <span class="bg-skl-black-90 w-fit shadow-md shadow-skl-grey py-1 px-4">{{ __('portfolio.hero.title1') }}</span>
-                    <span class="bg-skl-black-90 w-fit shadow-md shadow-skl-grey py-1 px-4">{{ __('portfolio.hero.title2') }}</span>
+                    <span class="bg-skl-black-90 text-skl-white w-fit shadow-md shadow-skl-grey py-1 px-4">{{ __('portfolio.hero.title1') }}</span>
+                    <span class="bg-skl-black-90 text-skl-white w-fit shadow-md shadow-skl-grey py-1 px-4">{{ __('portfolio.hero.title2') }}</span>
                 </div>
             </div>
             <ul class="flex flex-row justify-around my-auto bottom-0 relative">

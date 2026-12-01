@@ -1,6 +1,6 @@
 # Architecture
 
-This is a server-rendered Laravel 10 site. Blade builds every page. A Vite bundle adds small interactions (menu, dark mode, language dropdown), and on some pages a full-screen Three.js canvas with Yuka-driven agents sits behind the content.
+This is a server-rendered Laravel 12 site (PHP 8.4 in development and on Hostinger). Blade builds every page; a Filament 5 panel at `/admin` manages the content. A Vite bundle adds small interactions (menu, dark mode, language dropdown), and on some pages a full-screen Three.js canvas with Yuka-driven agents sits behind the content.
 
 ```
 Browser
@@ -9,15 +9,16 @@ Browser
 Laravel (web middleware) ──► SetLocale (URL prefix → session → Accept-Language → 'en')
   │
   ├── PortfolioController@index ──► Project::with('skills') ──► MySQL
-  ├── binshops/laravel-blog (package routes /blog, /blog_admin) ──► MySQL
+  ├── BlogController / BlogFeedController (/{locale}/blog/*) ──► Post, Category ──► MariaDB
+  ├── Filament panel /admin (Livewire) ──► Post, Category, Project, Skill
   └── closures (home, privacy-policy)
   │
   ▼
 Blade: layouts/app ─ navbar ─ @yield('content') ─ footer
   │      ├─ @vite app.css + app.js            (every page)
-  │      └─ @vite 3dMain.js                    (routes portfolio* / binshopsblog*)
+  │      └─ @vite 3dMain.js                    (routes portfolio* / blog.*)
   ▼
-Browser: <x-three-canvas/> #scene-container ◄── 3dMain.js → PortfolioWorld | BlogWorld
+Browser: <x-three-canvas/> #scene-container ◄── 3dMain.js → World (once) → PortfolioLevel | BlogLevel
 ```
 
 ## Routes
@@ -26,18 +27,17 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 
 | URL | Handler | Notes |
 |---|---|---|
-| `/` | closure → `home` view | Not localized. |
-| `/{locale}` | closure → `home` | `locale` ∈ `config('app.available_locales')` = `en`, `es`. |
-| `/{locale}/home` | `HomeController@index` | Requires login (the controller sets the `auth` middleware). |
-| `/portfolio`, `/{locale}/portfolio` | `PortfolioController@index` | Lists projects with skills. The localized one is a full `resource`, but only `index` exists. |
-| `/projects` (resource) | `ProjectController` | CRUD for portfolio projects; the route key is `slug`. **No auth.** No `show` view. |
-| `/blog`, `/blog/{slug}`, `/blog/search`, `/blog/feed`, `/blog/category/...` | binshops `BinshopsBlogReaderController` etc. | The package registers these (`include_default_routes => true`). The prefix comes from `config/binshopsblog.php`. |
-| `/blog_admin/*` | binshops admin controllers | Needs `User::canManageBinshopsBlogPosts()`. |
+| `/` (`home.fallback`), `/{locale}` (`home`) | closure → `home` view | `locale` ∈ `config('app.available_locales')` = `en`, `es`. |
+| `/home`, `/{locale}/home` | redirect | To `/` and `/{locale}`. |
+| `/portfolio`, `/{locale}/portfolio` | `PortfolioController@index` | Lists projects with skills. `resource(...)->only('index')`. |
+| `/projects/*`, `/blog_admin/*` | redirects | 301 to `/admin/projects` and `/admin/posts` (the old CRUDs are gone). |
+| `/{locale}/blog`, `/search?s=`, `/feed`, `/category/{slug}`, `/{slug}` | `BlogController`, `BlogFeedController` | Lookups are scoped to the URL locale. A slug from the other language redirects to its translation (or to the post in its own language). Drafts/scheduled posts: 404, except for admins (preview). 10 per page. |
+| `/blog`, `/blog/search`, `/blog/feed` | closures | 302 to the visitor's locale (session → `Accept-Language` → `en`). |
+| `/blog/{slug}`, `/blog/category/{slug}` | closures | 301 to the post/category in its own language (keeps old binshops links working). |
+| `/admin/*` | Filament | Login at `/admin/login`. `User::canAccessPanel()` = `is_admin`. Resources: posts, categories, projects (route key `slug`), skills. |
 | `/privacy-policy`, `/{locale}/privacy-policy` | closure | Plus redirects from `/privacy`, `/pp`, `/policy`, and several typo URLs. |
-| `/locale/{locale}` | closure | Saves the locale in the session and redirects to the previous path with the new prefix. |
-| `/dashboard`, `/profile` | Breeze | Auth only. |
-| `/login`, `/register`, `/password/*`, … | Breeze **and** laravel/ui | Defined twice, which is what breaks `route:cache`. |
-| `/inWork` | closure | Legacy landing page; currently errors. |
+| `/locale/{locale}` | closure | Saves the locale in the session and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
+| `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. After login → `/admin`. There is no Breeze `/dashboard` or `/profile` (removed 2026-11-30); the account page is Filament's `/admin/profile`. |
 | `/api/user` | Sanctum | Laravel default. |
 
 ## Data model
@@ -48,65 +48,92 @@ projects                  id, title, slug (unique), short_description, image_pat
                           site_url, body (HTML/Markdown), timestamps
 skills                    id, name (unique), timestamps         ← seeded: Ux/Ui, Wordpress, Frontend, Laravel
 project_skill             id, project_id → projects (cascade), skill_id → skills (cascade), timestamps
-binshops_*                blog posts, categories, comments, uploaded photos (package migrations)
-laravel_fulltext          search index used by the blog's search
+posts                     id, translation_group (uuid), locale, slug, title, subtitle, excerpt, body (HTML),
+                          cover_image (path on the `blog` disk), cover_alt, author_id → users, published_at
+                          (null = draft, future = scheduled), legacy_id (binshops id)
+                          UNIQUE(locale, slug), UNIQUE(translation_group, locale)
+categories                id, translation_group, locale, slug, name, description, legacy_id
+category_post             category_id, post_id
+seo_meta                  morph seoable (posts today), title, description, og_image, canonical_url,
+                          noindex, focus_keyword
+users.is_admin            gate for /admin
+binshops_*                old blog tables. Only read by `blog:import-binshops`; drop after the import
+                          runs in production
+laravel_fulltext          old binshops search index, unused; drop with binshops_*
 ```
 
-`Project` uses `spatie/laravel-sluggable` (the slug comes from `title`) and binds routes by `slug`. `ProjectController` also sets the slug itself with `Str::slug`. That duplicates the package's work, and two projects with the same title will collide on the unique index.
+`Project` uses `spatie/laravel-sluggable` (the slug comes from `title` unless one is typed in the admin) and binds routes by `slug`, including in Filament (`/admin/projects/{slug}/edit`).
 
 ## Blog
 
-The blog moved from Notion to `binshops/laravel-blog` in April 2025. Configuration lives in `config/binshopsblog.php`: comments are `disabled`, the reading progress bar is on, the WYSIWYG editor and image uploads are enabled, and there are 10 posts per page. The public views are overridden under `resources/views/vendor/binshopsblog/` so they use `layouts.app`, the Tailwind theme and the 3D canvas. The package's CSS and JS ship from `public/binshops-blog.*`.
+History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filament (November 2026).
+
+- **One row per language.** `Post` and `Category` use `HasTranslations`: rows sharing `translation_group` are translations, so each language has its own slug and URL. In the admin, *Translation of* sets the group.
+- **SEO overrides** live in `seo_meta` (`HasSeo` → `$post->seo`), edited in the post form's SEO section. Empty fields fall back to the title and excerpt.
+- **Images** use the `blog` disk = `public/blog_images` (URL `/blog_images`), so the old binshops files keep their URLs and no `storage:link` is needed. Covers go to `covers/`, editor attachments to `content/`.
+- **Body** is HTML from Filament's rich editor (H2/H3 only; the title is the page H1), printed unescaped: only admins can write it.
+- **Import:** `php artisan blog:import-binshops` copies posts, categories and SEO fields, guesses each post's language from common words (`--set=id:locale` overrides, `--locale=` forces all), links translations with `--pair=a:b`, and can run again (matches on `legacy_id`). `--dry-run` prints the plan.
+- **Search** is a `LIKE` query on title, subtitle, excerpt and body in the current language.
 
 ## Internationalization
 
 - `config/app.php`: `locale = en`, `fallback_locale = en`, `available_locales = ['en', 'es']`.
-- The `SetLocale` middleware (alias `setlocale`) runs only on the `{locale}`-prefixed group. It sets `App::setLocale()` and saves the locale in the session.
-- Strings live in `resources/lang/{en,es}/messages.php` (nav, home, footer, language switcher) and `portfolio.php`. The keys are flat with dots (`'hero.name'`).
-- `<x-language-switcher />` lists the other locales and links to `route('locale.switch', $locale)`.
+- The `SetLocale` middleware (alias `setlocale`) runs on the `{locale}`-prefixed group and the unprefixed fallback group. It sets `App::setLocale()`, saves the locale in the session, and sets `URL::defaults(['locale' => …])`, so `route('blog.show', ['post' => $slug])` works without passing a locale. It also **removes `locale` from the route parameters** (`forgetParameter`), because Laravel passes route parameters to controllers by position: `BlogController::show(string $slug)` gets the slug, not `es`.
+- Strings live in `resources/lang/{en,es}/messages.php` (nav, home, footer, language switcher), `portfolio.php` and `blog.php`. The keys are flat with dots (`'hero.name'`).
+- `<x-language-switcher />` links to `route('locale.switch', $locale)`. Default `variant="dropdown"` (desktop navbar): fixed ids and an inline script, so render it **once** per page. `variant="inline"` (mobile header): every locale as a plain link, the current one marked `aria-current`; safe to repeat. `NavigationTest` checks both.
+- **Mobile header** (`#mobile-header` in `components/navbar/main.blade.php`, `lg:hidden`, every page): `sticky top-0`, so it takes its own space and no page needs extra top padding. On blog pages its first row is the category bar; the last row always holds the theme toggle and the inline language switcher. The burger menu (bottom right) holds only the links and social icons.
 - The layout sets `<html lang dir>`, with RTL support ready for `ar`, `he`, `fa` and `ur`.
-- `develop/multilang` (not merged) adds localized blog models and routes.
+- Blog content is localized per row (see Blog). `develop/multilang` is superseded and should not be merged.
 
 ## Frontend
 
 | File | Role |
 |---|---|
 | `resources/js/app.js` | Loaded on every page: iconify-icon, Alpine, `menu_buton.js` (mobile menu and back-to-top), `darkMode_button.js`. |
-| `resources/js/3dMain.js` | Separate Vite entry. Finds `#scene-container` and picks `PortfolioWorld` for `/portfolio`, `BlogWorld` for `/blog`, or `PortfolioWorld` as the default. Then it runs `await world.init()` and `world.start()`. |
+| `resources/js/3dMain.js` | Separate Vite entry (~2 kB). Finds `#scene-container`, waits for the browser to be idle, then loads three.js/yuka with a dynamic `import()`. It creates one `World`, loads the level named by `data-level` on the container (or by the URL: `/blog` → blog, otherwise portfolio) and starts it. Exports `ready`, a promise that resolves to the World. |
 | `resources/css/app.css` | Tailwind layers and global typography. (`resources/sass/` is legacy and is no longer a Vite input.) |
 | `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` fonts, `darkMode: 'class'`. |
 
-**Dark mode:** an inline `<head>` script applies `localStorage.theme`, falling back to `prefers-color-scheme`. The toggle component `<x-darkmode-button />` is currently used only on single blog posts.
+**Dark mode:** an inline `<head>` script applies `localStorage.theme` before paint: `"dark"`, `"light"`, or anything else (`"system"`, missing) = `prefers-color-scheme`. The key is shared with the Filament admin, which writes the same values. `<x-darkmode-button />` sits in the desktop navbar and in the mobile header on every page. `darkMode_button.js` keeps every toggle in sync, saves the choice, follows OS changes while no explicit choice is saved, and picks up changes from other tabs (`storage` event).
 
 **Analytics:** the layout loads Google Analytics (`GOOGLE_TAG_ID`) and Microsoft Clarity (project ID hard-coded). The privacy policy page and the footer text describe both.
 
 ## 3D engine (`resources/js/World/`)
 
+The engine is split into a **World** (the "meta game", created once per page) and **levels** (what each page shows). They are called levels, not scenes, so they aren't confused with `THREE.Scene`; there is one `THREE.Scene`, owned by the World.
+
 ```
 World/
-├── PortfolioWorld.js / BlogWorld.js   scene setup per page (near-identical; BlogWorld passes its own path + colors)
-├── World.js                           original prototype (single cone on a path), not used by 3dMain
+├── World.js                           the meta game: renderer, camera, lights, Loop, Resizer,
+│                                      scroll / visibility / reduced-motion input; loadLevel(), dispose()
+├── levels/
+│   ├── Level.js                       base level: path + school of squids, onScroll/onResize, dispose()
+│   ├── PortfolioLevel.js BlogLevel.js config only (colors, waypoints)
+│   └── index.js                       registry { id → Level } + levelFor({ id, pathname })
 ├── components/
-│   ├── camera.js scene.js lights.js material.js meshGroup.js cube/cone/sphere/cylinder.js
-│   ├── PathCreator.js                 YUKA.Path + THREE.LineLoop visual, responsive waypoints
-│   └── squid.js                       builds a squid (currently a scaled cone) + its Yuka vehicle
+│   ├── camera.js scene.js lights.js   used by World
+│   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place
+│   ├── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
+│   └── squidModel.js                  loads the .glb, bakes its parts into one geometry (+ material)
 └── systems/
-    ├── Loop.js                        renderer.setAnimationLoop → tick(delta) on every updatable
-    ├── Resizer.js                     keeps camera aspect / renderer size in sync with the container
+    ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
+    ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
     ├── renderer.js                    WebGLRenderer { antialias, alpha }
-    ├── entityManager.js               YUKA.EntityManager wrapped with tick()
-    ├── vehicleCreator.js              YUKA.Vehicle + render sync + VehicleStateController
-    ├── VehicleStateController.js      steering "states": wander, follow path, on-path, separation/cohesion
-    ├── LoaderManager.js               singleton THREE.LoadingManager
-    ├── coordenatesSettler.js          DOM element → Yuka world coords (for DOM-driven paths)
-    └── controls.js helpers.js mathUtils.js aiVehicle.js
+    ├── VehicleStateController.js      per vehicle: own Yuka path, states "follow" / "wander"
+    ├── helpers.js                     grid + axes (only with ?debug3d)
+    ├── LoaderManager.js               shared THREE.LoadingManager (used by squidModel.js)
+    └── coordenatesSettler.js          not used yet (kept for DOM-driven paths, Phase 2)
 ```
 
-**How a frame works:** `Loop` calls `tick(delta)` on each entry in `updatables` (camera, the squid `EntityManager`, `PathCreator`). The entity manager advances Yuka. Each vehicle's steering behaviours update its `worldMatrix`, and the `sync` callback copies that into the Three.js mesh (`matrixAutoUpdate = false`). Then the renderer draws the scene.
+**Lifecycle:** `new World(container)` → `await world.loadLevel(PortfolioLevel)` → `world.start()`. `loadLevel()` disposes the current level first. `world.dispose()` unloads the level, removes every DOM listener (they all share one `AbortController`), disposes geometries and materials, and calls `renderer.dispose()` + `forceContextLoss()`. All of this is covered by the memory tests (see [development.md](development.md#javascript-tests)).
 
-**Camera:** the camera sits top-down at `(0, 120, 0)`. On scroll, its `z` moves by `scrollDelta × 0.03`, so the scene "travels" with the page.
+**How a frame works:** `Loop` calls `tick(delta)` on the current level. The level advances its Yuka `EntityManager`. Each vehicle's steering behaviours update its `worldMatrix`, and the `sync` callback copies that into the Three.js mesh (`matrixAutoUpdate = false`, so the mesh's own position/rotation/scale are ignored). Then the renderer draws the scene. The loop only runs while the world is started, the tab is visible and `prefers-reduced-motion` is off; otherwise the World renders single still frames (on load, scroll and resize).
 
-**Squids:** `init()` creates 5 squids at random positions. Each one gets a copy of the `PathCreator` path, wander + separation + cohesion behaviours, and a neighbourhood radius of 10.
+**Camera:** top-down at `(0, level.config.camera.height, 0)` = `(0, 120, 0)`. Its `z` is `scrollY × 0.03`, so the scene "travels" with the page.
+
+**Squids:** a level creates 5 squids at random positions, sharing one geometry and one material. The model is `public/3d_meshes/giant-squid/source/squid_mini2.glb` (`config.squids.model`): 50 box meshes with one textured material. `squidModel.js` loads it once per level (GLTFLoader), applies each part's node transform, merges them into one `BufferGeometry` (one draw call per squid), centres it and scales its z length to `model.length` (6). The file is already oriented for Yuka (+z forward), so squids swim mantle-first with the tentacles trailing. If loading fails, or a level sets `model: null`, the level uses the old cone (`color`, `radius`, `height`) and logs a warning. The level frees the model's geometry, material and texture in `dispose()`; `World` takes a `loadModel` option so unit tests can pass a fake glTF. Each vehicle has its own copy of the level's waypoints (Yuka paths keep a per-path "current waypoint" index), and four behaviours created once: follow path, wander, separation and cohesion. Scrolling past `scatterScrollY` (500 px) switches every squid to "wander" (only wander active); scrolling back switches them to "follow". A level can define `narrowWaypoints` for viewports ≤ 500 px; on resize the path line and every vehicle switch together.
+
+**Add a level:** create `levels/HomeLevel.js` extending `Level` with `static id = "home"` and a `static config`, register it in `levels/index.js`, and render `<div id="scene-container" data-level="home">` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
 
 ## Legacy: Notion integration
 
@@ -116,4 +143,4 @@ World/
 
 - `docker/` contains the files generated by `laravel-fans/docker`: an Apache vhost (`DocumentRoot public`, HTTPS and no-www redirects), a cron entry for `schedule:run`, and `docker-laravel-entrypoint`. The entrypoint takes `CONTAINER_ROLE` = `app` | `scheduler` | `queue`, generates `APP_KEY` locally, runs `config:cache` and `route:cache` outside local, and runs `migrate --force` on every start.
 - There is **no Dockerfile or docker-compose** in the repo.
-- `.github/workflows/` holds the Laravel skeleton workflows. Only `tests.yml` is relevant to this site, and its branch filters don't match `main`.
+- `.github/workflows/`: `tests.yml` (PHP 8.4 + MariaDB, on PRs, `develop/**` pushes and before each deploy) and `deploy.yml` (push to `main` → tests → build → rsync to Hostinger). See `docs/development.md` → Deployment.

@@ -1,8 +1,12 @@
 /.phpunit.cache
 /node_modules
 /public/build
+/public/css/filament
+/public/fonts/filament
 /public/hot
+/public/js/filament
 /public/storage
+/database/backups
 /storage/*.key
 /vendor
 .env
@@ -19,5 +23,10 @@ error_log
 /.fleet
 /.idea
 /.vscode
-*.png
-*.jpg
+# Blog uploads (the `blog` disk) are content, not code: they live on the
+# server and the deploy's rsync excludes them. Site images (public/imgs,
+# public/3d_meshes) ARE tracked.
+/public/blog_images/
+*sql
+/test-results
+/playwright-report

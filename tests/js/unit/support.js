@@ -1,0 +1,121 @@
+// Test doubles for the 3D unit tests.
+import { BoxGeometry, DataTexture, Group, Mesh, MeshStandardMaterial } from 'three';
+
+/**
+ * Stands in for GLTFLoader (jsdom can't fetch or decode a .glb). Like
+ * squid_mini2.glb: several box meshes, each with its own transform, sharing
+ * one textured material. Overall 1 wide (x), 1 high (y), 7 long (z: -2.5..4.5).
+ */
+export function fakeSquidGLTF() {
+    const map = new DataTexture(new Uint8Array([220, 16, 95, 255]), 1, 1);
+    const material = new MeshStandardMaterial({ map });
+    const scene = new Group();
+    for (const z of [-2, 0, 4]) {
+        const mesh = new Mesh(new BoxGeometry(1, 1, 1), material);
+        mesh.position.set(0, 0, z);
+        scene.add(mesh);
+    }
+    return { scene, material, map };
+}
+
+/** A World `loadModel` that resolves to a fresh fake glTF each time. */
+export const loadFakeModel = async () => fakeSquidGLTF();
+
+/** Stands in for THREE.WebGLRenderer (jsdom has no WebGL). */
+export function createFakeRenderer() {
+    return {
+        domElement: document.createElement('canvas'),
+        animationLoop: null,
+        renders: 0,
+        disposed: false,
+        contextLost: false,
+        setAnimationLoop(fn) {
+            this.animationLoop = fn;
+        },
+        render() {
+            this.renders++;
+        },
+        setSize() {},
+        setPixelRatio() {},
+        dispose() {
+            this.disposed = true;
+        },
+        forceContextLoss() {
+            this.contextLost = true;
+        },
+    };
+}
+
+/**
+ * Counts listeners on window and document that are still attached, whether
+ * removed by removeEventListener or by an AbortSignal.
+ */
+export function trackListeners() {
+    const proto = EventTarget.prototype;
+    const add = proto.addEventListener;
+    const remove = proto.removeEventListener;
+    const active = new Set();
+    const tracked = (target) => target === window || target === document;
+    const capture = (options) => (typeof options === 'boolean' ? options : Boolean(options?.capture));
+
+    proto.addEventListener = function (type, fn, options) {
+        if (tracked(this) && fn && !options?.signal?.aborted) {
+            const entry = { target: this, type, fn, capture: capture(options) };
+            active.add(entry);
+            // Use the original method so the signal's own listener isn't tracked.
+            options?.signal && add.call(options.signal, 'abort', () => active.delete(entry), { once: true });
+        }
+        return add.call(this, type, fn, options);
+    };
+    proto.removeEventListener = function (type, fn, options) {
+        for (const entry of active) {
+            if (entry.target === this && entry.type === type && entry.fn === fn && entry.capture === capture(options)) {
+                active.delete(entry);
+            }
+        }
+        return remove.call(this, type, fn, options);
+    };
+
+    return {
+        get count() {
+            return active.size;
+        },
+        types: () => [...active].map((e) => `${e.target === window ? 'window' : 'document'}:${e.type}`),
+        restore() {
+            proto.addEventListener = add;
+            proto.removeEventListener = remove;
+        },
+    };
+}
+
+/** window.matchMedia stub; set `.matches` and call `.change()` to flip it. */
+export function stubReducedMotion(matches = false) {
+    const listeners = new Set();
+    const query = {
+        matches,
+        media: '(prefers-reduced-motion: reduce)',
+        addEventListener: (_type, fn, options) => {
+            listeners.add(fn);
+            options?.signal?.addEventListener('abort', () => listeners.delete(fn));
+        },
+        removeEventListener: (_type, fn) => listeners.delete(fn),
+        change(next) {
+            this.matches = next;
+            listeners.forEach((fn) => fn({ matches: next }));
+        },
+        get listenerCount() {
+            return listeners.size;
+        },
+    };
+    window.matchMedia = () => query;
+    return query;
+}
+
+export function setScrollY(y) {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+}
+
+export function nextFrame() {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}

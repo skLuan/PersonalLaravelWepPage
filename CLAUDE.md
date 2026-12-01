@@ -13,9 +13,10 @@ Guidance for Claude Code when working in this repository.
 
 Luan Erazo's personal site: a home page, a portfolio and a blog, with an animated Three.js + Yuka.js background (a school of "squid" agents that follow a path).
 
-- **Backend:** Laravel 10 (PHP ^8.1), MySQL, Blade views.
-- **Blog:** the `binshops/laravel-blog` package (routes `/blog/*`, admin at `/blog_admin/*`). Views are overridden in `resources/views/vendor/binshopsblog/`.
-- **Portfolio:** `Project` and `Skill` models (many-to-many via `project_skill`), CRUD at `/projects`.
+- **Backend:** Laravel 12 (PHP ^8.2; the dev image and Hostinger target are PHP 8.4), MariaDB, Blade views.
+- **Admin:** Filament 5 panel at `/admin` (posts, categories, projects, skills). Only users with `is_admin` get in.
+- **Blog:** own models `Post` / `Category` (one row per language, linked by `translation_group`) + `SeoMeta`. Public pages at `/{locale}/blog/*` (`BlogController`). The old `binshops/laravel-blog` package is removed; `php artisan blog:import-binshops` copies its tables.
+- **Portfolio:** `Project` and `Skill` models (many-to-many via `project_skill`), managed in the admin panel.
 - **Frontend:** Vite 5, Tailwind 3 (`darkMode: 'class'`), Alpine, iconify-icon, Three.js 0.167, Yuka 0.7.8.
 - **i18n:** English and Spanish, using URL prefixes `/{locale}/...` and the `SetLocale` middleware.
 - **Legacy:** Notion API (`CurriculumVitae` controller, `NotionService`). No route uses it any more; it is kept for reference.
@@ -24,52 +25,66 @@ See [docs/architecture.md](docs/architecture.md) for the full map.
 
 ## Commands
 
+The local environment is Docker (`compose.yml`): app at http://localhost:8080, Vite at :5174, MariaDB at :3308 (`luane`/`luane`), Mailpit at :8026.
+
 ```bash
-composer install && npm install
-cp .env.example .env && php artisan key:generate   # then add NOTION_*, GOOGLE_TAG_ID if needed
-php artisan migrate --seed       # seeds the skills table only
-npm run dev                      # Vite dev server is pinned to 127.0.0.1:8000 (vite.config.js)
-php artisan serve --port=8080    # use a port other than 8000, or it clashes with Vite
-npm run build                    # production assets -> public/build (gitignored)
-php artisan test                 # needs a reachable MySQL with a `testing` database (phpunit.xml)
-php artisan route:list --except-vendor
+docker compose up -d                                   # start everything; app runs composer install + migrate on every start
+docker compose restart app                             # after pulling new packages/migrations (e.g. a 500 "Class … not found")
+docker compose up -d --build app                       # after a Dockerfile change (PHP version)
+docker compose exec app php artisan migrate --seed     # seeds the skills table only
+docker compose exec app php artisan test               # uses the `testing` DB (docker/db/init)
+docker compose exec app php artisan route:list --except-vendor
+docker compose exec app composer …                     # composer runs INSIDE: vendor/ is a named volume
+docker compose run --rm node npm run build             # production assets -> public/build (gitignored)
+docker compose logs -f app node
 ```
 
-`.env` points at MySQL on `localhost:3306` and `APP_URL=http://luane.test`. The DB is not in this repo's Docker setup.
+`.env` uses container hosts (`DB_HOST=db`, `MAIL_HOST=mailpit`). The pre-Docker `.env` is saved as `.env.backup`. Running natively also works (see docs/development.md, Option B), with Vite on 127.0.0.1:5174.
+
+Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, copied from `skLuan/thelamb.studio-web` (local checkout at `../thelamb.studio`); see Phase 0b in `docs/plan.md`.
 
 ## Code map
 
 | Area | Location |
 |---|---|
 | Routes | `routes/web.php` (public + localized), `routes/auth.php` (Breeze) |
-| Controllers | `app/Http/Controllers/` (`PortfolioController`, `ProjectController`, `HomeController`, legacy `CurriculumVitae`) |
+| Controllers | `app/Http/Controllers/` (`PortfolioController`, `BlogController`, `BlogFeedController`, Breeze `Auth/*`, legacy `CurriculumVitae`) |
+| Admin | `app/Filament/Resources/{Posts,Categories,Projects,Skills}`, panel in `app/Providers/Filament/AdminPanelProvider.php` |
+| Blog models | `app/Models/{Post,Category,SeoMeta}.php`, traits `app/Models/Concerns/{HasTranslations,HasSeo}.php` |
+| Commands | `php artisan user:create <email> [--admin]` (registration is closed), `php artisan blog:import-binshops [--dry-run] [--pair=a:b] [--set=id:locale]` |
 | Locale | `app/Http/Middleware/SetLocale.php` (alias `setlocale`), `config/app.php` → `available_locales` |
-| Translations | `resources/lang/{en,es}/messages.php`, `portfolio.php`. **Not** the root `lang/` folder (see gotchas) |
+| Translations | `resources/lang/{en,es}/messages.php`, `portfolio.php`, `blog.php`. Don't create a root `lang/` folder (see gotchas) |
 | Layout | `resources/views/layouts/app.blade.php`. Every page extends it. It loads GA + Clarity |
 | Components | Classes in `app/View/Components/`, Blade in `resources/views/components/` |
-| 3D entry | `resources/js/3dMain.js`. Picks `PortfolioWorld` or `BlogWorld` from the URL path |
-| 3D engine | `resources/js/World/` → `components/` (meshes, `PathCreator`, `squid`) and `systems/` (`Loop`, `Resizer`, `VehicleStateController`, …) |
+| 3D entry | `resources/js/3dMain.js`. Lazy-loads the engine, creates one `World`, loads the level from `data-level` or the URL path |
+| 3D engine | `resources/js/World/` → `World.js` (the "meta game": renderer, camera, loop, input), `levels/` (`Level` base, `PortfolioLevel`, `BlogLevel`, registry), `components/` (`PathCreator`, `squid`, …), `systems/` (`Loop`, `Resizer`, `VehicleStateController`, …) |
+| JS tests | `tests/js/unit` (Vitest, `npm test`: global UI modules + 3D engine), `tests/js/memory` (Playwright memory tests, `npm run test:memory`), harness page `tests/js/harness/world`. Both run in CI (`tests.yml`) |
 | Styles | `resources/css/app.css`, theme tokens in `tailwind.config.js` |
 
 ## Conventions
 
 - **Colors:** use the `skl-*` Tailwind tokens (`skl-black`, `skl-grey`, `skl-white`, `skl-pink` `#DC105F`, `skl-yellow` `#FFC030`, `skl-purple` `#301770`). Fonts are `font-skl-titles` (Chakra Petch) and `font-skl-nunito`.
-- **Dark mode:** toggle the `dark` class on `<html>`. The choice is saved in `localStorage.theme`, and an inline script in the layout applies it before paint.
+- **Dark mode:** the `dark` class on `<html>`. `localStorage.theme` is `"light"`, `"dark"`, or `"system"`/missing (follow the OS); the key is shared with the Filament admin. The inline script in the layout applies it before paint and `resources/js/darkMode_button.js` (`isDark()`) must use the same rule. `<x-darkmode-button />` (navbar + mobile menu) can appear any number of times. Both themes must stay readable: on the dark `bg-skl-black-90` boxes, set `text-skl-white` explicitly (the body text is black in light mode).
 - **Strings:** never hard-code UI text. Add it to **both** `resources/lang/en/*.php` and `resources/lang/es/*.php`. Files use flat dotted keys (`'nav.home' => ...`), read with `__('messages.nav.home')`.
-- **3D loop:** anything animated goes into `loop.updatables` and must expose `tick(delta)`. Yuka-driven meshes set `matrixAutoUpdate = false` and sync from `entity.worldMatrix`.
-- **3D bundle:** `3dMain.js` is only included on routes named `portfolio*` or `binshopsblog*` (see the layout). Pages that want the canvas also render `<x-three-canvas />`.
+- **3D:** page-specific content lives in a **level** (`World/levels/`), never in `World`. A level puts its objects under `this.root`, pushes anything with `dispose()` to `this.disposables`, updates them in `tick(delta)`, and registers DOM listeners with `{ signal: this.world.events.signal }`. Don't create objects or listeners per frame or per resize/scroll event. Yuka-driven meshes set `matrixAutoUpdate = false` and sync from `entity.worldMatrix`. `npm test` + `npm run test:memory` must pass (they catch leaked WebGL objects and listeners). `?debug3d` shows helpers.
+- **3D bundle:** `3dMain.js` is only included on routes named `portfolio*` or `blog.*` (see the layout). Pages that want the canvas also render `<x-three-canvas />`.
 - **Commits:** conventional commits (`feat(i18n): …`, `fix(...)`, `docs: …`). The active branch is `develop/blog`; PRs target `main`.
 - Existing code comments are often in Spanish. Either language is fine; keep new comments short.
 
-## Gotchas (verified 2026-11-23)
+## Gotchas (verified 2026-11-26)
 
-- `php artisan route:cache` **fails**: `password.request` and other route names are defined twice, because both Breeze (`routes/auth.php`) and laravel/ui (`Auth::routes()`) are registered. The production Docker entrypoint runs `route:cache`, so it will crash.
-- `/projects` CRUD and `/register` are **public** (no auth middleware).
-- Never call `env()` outside `config/`. Production runs `config:cache`, so `env()` returns `null` there. `GOOGLE_TAG_ID` and `NOTION_*` are read via `config('services.google.tag_id')` / `config('services.notion.*')`.
-- **Deploy:** every push to `main` deploys to Hostinger (`.github/workflows/deploy.yml`). See `docs/development.md` → Deployment.
-- Root `lang/` is ignored, because Laravel 10 prefers `resources/lang/` when it exists.
-- `darkMode_button.js` runs on every page but the toggle only exists on single blog posts. Every other page throws a `TypeError` and never reaches `Alpine.start()`.
-- `.gitignore` excludes `*.png` and `*.jpg`, so `public/imgs/*` (profile photo, hero) is not in git.
-- `vite.config.js` pins the dev server to port 8000, the same default port as `artisan serve`.
+- **Route names must stay unique**, or `route:cache` / `optimize` (which the deploy runs) fail. `AccessControlTest::test_route_names_are_unique` catches this. Localized routes use the plain name (`home`, `portfolio`, `blog.index`); the unprefixed copies end in `.fallback`.
+- `SetLocale` removes `{locale}` from the route parameters, so controllers inside the `{locale}` group **can't** take a `$locale` argument. Use `app()->getLocale()` instead. `route()` fills in `locale` from `URL::defaults`.
+- **Tests can only use the `testing` DB.** `phpunit.xml` forces it and `tests/CreatesApplication.php` throws otherwise. Never weaken either: `RefreshDatabase` runs `migrate:fresh`, and a stray `DB_DATABASE` (e.g. `docker run --env-file .env`) wiped all local data on 2026-12-01. The restore steps are in that day's `journal.md` entry.
+- Never call `env()` outside `config/`. Production runs `optimize` (`config:cache`), so `env()` returns `null` there. `GOOGLE_TAG_ID` and `NOTION_*` are read via `config('services.google.tag_id')` / `config('services.notion.*')`.
+- **Deploy:** every push to `main` runs the tests and then deploys to Hostinger (`.github/workflows/deploy.yml`, which calls `tests.yml`). CI and the dev image use PHP 8.4, like the server. See `docs/development.md` → Deployment.
+- A root `lang/` folder would be ignored, because Laravel prefers `resources/lang/` when it exists. (The old one, unmodified framework defaults, was deleted 2026-11-30; English validation/auth messages come from the framework.)
+- `app.js` imports `menu_buton.js` and `darkMode_button.js` on **every** page. A module that throws at import time stops `app.js` before `Alpine.start()`, so these modules must do nothing when their elements are missing (`tests/js/unit/ui.test.js` checks it).
+- Site images (`public/imgs/`, `public/3d_meshes/`) are in git and deployed. Blog uploads go to `public/blog_images/` (the `blog` disk), which is gitignored. Any deploy that syncs `public/` with `--delete` must exclude it (`deploy.yml` does).
+- There is no Breeze `/dashboard` or `/profile`: after login users land on `/admin`, and the account page is Filament's `/admin/profile`.
+- Unstyled pages + CORS errors for `127.0.0.1:8000/@vite/client` = stale `public/hot`. It happens when Vite is killed or reloads with an old `vite.config.js` (e.g. on `ci/deploy-hostinger`). `docker compose restart node` fixes it. The only local stack is compose project `luane`.
+- Filament's assets (`public/{js,css,fonts}/filament`) are gitignored. `composer install` regenerates them (`filament:upgrade` in `post-autoload-dump`).
+- Blade 12 treats `@context` as a directive: write `@@context` in inline JSON-LD.
+- Local admin for `/admin`: `php artisan db:seed --class=LocalAdminSeeder` (local/testing only; credentials in that file).
 
 The full list, with status, is in `journal.md`.

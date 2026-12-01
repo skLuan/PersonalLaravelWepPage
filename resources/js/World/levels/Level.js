@@ -1,0 +1,155 @@
+import { ConeGeometry, Group, MathUtils, MeshStandardMaterial } from "three";
+import * as YUKA from "yuka";
+import { PathCreator } from "../components/PathCreator.js";
+import { createSquid } from "../components/squid.js";
+import { disposeTexture, loadSquidModel } from "../components/squidModel.js";
+
+/**
+ * A level is what one page shows inside the shared World: its own objects,
+ * agents and rules. The World loads one level at a time and calls:
+ *
+ *   load() → tick(delta) every frame → onScroll / onResize → dispose()
+ *
+ * Everything a level creates hangs from `this.root`, and dispose() frees all
+ * of it, so the World can switch levels without leaking.
+ *
+ * Subclasses usually only override `static config`.
+ */
+class Level {
+    static id = "level";
+
+    static config = {
+        pathColor: "#ffffff",
+        /** @type {{x: number, y: number, z: number}[]} */
+        waypoints: [],
+        /** Optional waypoints for viewports up to `narrowMaxWidth` px wide. */
+        narrowWaypoints: null,
+        narrowMaxWidth: 500,
+        squids: {
+            count: 5,
+            maxSpeed: 5,
+            /**
+             * The squid model (see components/squidModel.js). `length` is in
+             * world units along the swim direction. Set `model: null` for cones.
+             */
+            model: { url: "/3d_meshes/giant-squid/source/squid_mini2.glb", length: 6, rotateY: 0 },
+            // Fallback cone, used when there's no model or it fails to load.
+            color: "#DC105F",
+            radius: 1,
+            height: 5,
+            segments: 16,
+        },
+        /**
+         * Spawn area (x and z ranges). The old code meant [-17, 17] × [-38, -30]
+         * but called randFloatSpread(-17, 17), which takes one argument (the
+         * spread), so squids really spawned here. Kept.
+         */
+        spawn: { x: [-8.5, 8.5], z: [-19, 19] },
+        /** Past this scroll position (px) the school scatters; above it, it regroups. */
+        scatterScrollY: 500,
+        camera: { height: 120, scrollFactor: 0.03 },
+    };
+
+    /** @param {import('../World.js').World} world */
+    constructor(world) {
+        this.world = world;
+        this.config = this.constructor.config;
+        this.root = new Group();
+        this.root.name = `level:${this.constructor.id}`;
+        this.entityManager = new YUKA.EntityManager();
+        this.vehicles = [];
+        this.disposables = [];
+        this.path = null;
+    }
+
+    async load() {
+        const { pathColor, squids, spawn } = this.config;
+
+        this.currentWaypointsSource = this.waypointsFor(this.world.viewport.width);
+        this.path = new PathCreator(pathColor, this.currentWaypointsSource);
+        this.root.add(this.path.lines);
+        this.disposables.push(this.path);
+
+        const { geometry, material } = await this.squidAsset();
+
+        for (let i = 0; i < squids.count; i++) {
+            const vehicle = createSquid(geometry, material, { maxSpeed: squids.maxSpeed });
+            vehicle.position.set(
+                MathUtils.randFloat(spawn.x[0], spawn.x[1]),
+                0,
+                MathUtils.randFloat(spawn.z[0], spawn.z[1])
+            );
+            vehicle.rotation.fromEuler(0, 2 * Math.PI * Math.random(), 0);
+            vehicle.stateController.setWaypoints(this.path.waypoints);
+            this.entityManager.add(vehicle);
+            this.vehicles.push(vehicle);
+            this.root.add(vehicle._renderComponent);
+        }
+
+        this.world.scene.add(this.root);
+    }
+
+    /**
+     * Geometry + material shared by every squid of this level (and registered
+     * in `disposables`). The model if it loads, otherwise a cone.
+     */
+    async squidAsset() {
+        const { squids } = this.config;
+        if (squids.model?.url) {
+            try {
+                const model = await loadSquidModel(squids.model.url, { ...squids.model, load: this.world.loadModel });
+                this.disposables.push(
+                    model.geometry,
+                    model.material,
+                    ...model.textures.map((texture) => ({ dispose: () => disposeTexture(texture) }))
+                );
+                return model;
+            } catch (error) {
+                console.warn("[3d] squid model not loaded, using cones:", error);
+            }
+        }
+
+        const geometry = new ConeGeometry(squids.radius, squids.height, squids.segments, squids.segments);
+        geometry.rotateX(Math.PI * 0.5);
+        const material = new MeshStandardMaterial({ color: squids.color });
+        this.disposables.push(geometry, material);
+        return { geometry, material };
+    }
+
+    waypointsFor(width) {
+        const { waypoints, narrowWaypoints, narrowMaxWidth } = this.config;
+        return narrowWaypoints && width <= narrowMaxWidth ? narrowWaypoints : waypoints;
+    }
+
+    tick(delta) {
+        this.entityManager.update(delta);
+    }
+
+    onScroll(scrollY) {
+        const state = scrollY > this.config.scatterScrollY ? "wander" : "follow";
+        for (const vehicle of this.vehicles) {
+            vehicle.stateController.setState(state);
+        }
+    }
+
+    onResize(width) {
+        const next = this.waypointsFor(width);
+        if (next === this.currentWaypointsSource) return;
+        this.currentWaypointsSource = next;
+        this.path.setWaypoints(next);
+        for (const vehicle of this.vehicles) {
+            vehicle.stateController.setWaypoints(this.path.waypoints);
+        }
+    }
+
+    dispose() {
+        this.root.removeFromParent();
+        for (const item of this.disposables) item.dispose();
+        this.disposables = [];
+        this.entityManager.clear();
+        this.vehicles = [];
+        this.root.clear();
+    }
+}
+
+export { Level };

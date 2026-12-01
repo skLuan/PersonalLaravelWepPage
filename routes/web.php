@@ -1,63 +1,29 @@
 <?php
 
-use App\Http\Controllers\CurriculumVitae;
+use App\Http\Controllers\BlogController;
+use App\Http\Controllers\BlogFeedController;
 use App\Http\Controllers\PortfolioController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\ProjectController;
-use App\Providers\NotionService;
-use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Auth;
+use App\Models\Category;
+use App\Models\Post;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\App;
-use App\Http\Controllers\HomeController;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /*
 |--------------------------------------------------------------------------
 | Web Routes
 |--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
+| Public pages live under /{locale}. Unprefixed URLs either render with the
+| visitor's preferred locale (home, portfolio, privacy) or redirect to the
+| localized URL (blog). Admin is the Filament panel at /admin.
 */
 
 require __DIR__ . '/auth.php';
-// Route::get('/blog', function() {
-//     return redirect('https://erazoluan.notion.site/Blog-060c7617bd494cbbbd7badfff7afbe35');
-// })->name('blog');
-// Route::get('/blog/inWork', [CurriculumVitae::class, 'showBlog']);
-Route::get('/inWork', function () {
-    return view('inWork');
-});
-// Route::get('inwork/portfolio', function () {
-//     return view('portfolio');
-// })->name('inWorkPortfolio');
 
-// Route::get('/blog', function () {
-//     return view('blog');
-// })->name('blog');
-// Route::get('/portfolio', function () {
-//     return redirect('https://erazoluan.notion.site/Professional-Life-113cff97a3d780a59e0fdb59a1263a1e');
-// })->name('portfolio');
+// No Breeze dashboard/profile: after login users go to /admin
+// (RouteServiceProvider::HOME); name, email and password are edited on
+// Filament's profile page (/admin/profile).
 
-
-
-
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
-
-Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
-
-Route::get('/privacy-policy', function () {
-    return view('privacy-policy');
-})->name('privacy-policy');
 Route::redirect('/privacy', '/privacy-policy');
 Route::redirect('/privacypolicy', '/privacy-policy');
 Route::redirect('/privacypol', '/privacy-policy');
@@ -66,230 +32,100 @@ Route::redirect('/privac', '/privacy-policy');
 Route::redirect('/policy', '/privacy-policy');
 Route::redirect('/pp', '/privacy-policy');
 
-Auth::routes();
-
-
-Route::resource('projects', ProjectController::class);
+// Old admin URLs → Filament panel.
+Route::permanentRedirect('/projects', '/admin/projects');
+Route::get('/projects/{any}', fn () => redirect('/admin/projects', 301))->where('any', '.*');
+Route::permanentRedirect('/blog_admin', '/admin/posts');
+Route::get('/blog_admin/{any}', fn () => redirect('/admin/posts', 301))->where('any', '.*');
 
 $availableLocales = config('app.available_locales', ['en']);
 
-    // Home routes
-    Route::get('/', function () {
-        return view('home', ['locale' => app()->getLocale()]);
-    })->name('home');
-
-    Route::get('/portfolio', [PortfolioController::class, 'index'])->name('portfolio');
-
-// Localized routes
 Route::prefix('{locale}')
     ->where(['locale' => implode('|', $availableLocales)])
     ->middleware(['setlocale'])
-    ->group(function () use ($availableLocales) {
+    ->group(function () {
+        Route::get('/', function () {
+            return view('home');
+        })->name('home');
 
-    // Home routes
-    Route::get('/home', [HomeController::class, 'index'])->name('home');
+        Route::get('/home', fn () => redirect()->route('home'));
+
+        Route::resource('portfolio', PortfolioController::class)
+            ->only('index')
+            ->names(['index' => 'portfolio']);
+
+        Route::prefix('blog')->name('blog.')->controller(BlogController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/search', 'search')->name('search');
+            Route::get('/feed', BlogFeedController::class)->name('feed');
+            Route::get('/category/{category}', 'category')->name('category');
+            Route::get('/{post}', 'show')->name('show');
+        });
+
+        Route::get('/privacy-policy', function () {
+            return view('privacy-policy');
+        })->name('privacy-policy');
+    });
+
+Route::middleware(['setlocale'])->group(function () {
     Route::get('/', function () {
         return view('home');
-    })->name('home');
+    })->name('home.fallback');
 
-    // Portfolio routes
-    Route::resource('portfolio', PortfolioController::class)->names([
-        'index' => 'portfolio',
-    ]);
+    Route::redirect('/home', '/');
 
-    // Other routes that need localization
+    Route::resource('portfolio', PortfolioController::class)
+        ->only('index')
+        ->names(['index' => 'portfolio.fallback']);
+
+    // Unprefixed blog URLs (old binshops links). Posts and categories go to their
+    // own language (301); list pages go to the visitor's language (302).
+    Route::prefix('blog')->group(function () {
+        Route::get('/', fn () => redirect()->route('blog.index'))->name('blog.index.fallback');
+        Route::get('/search', fn (Request $request) => redirect()->route('blog.search', $request->query()))
+            ->name('blog.search.fallback');
+        Route::get('/feed', fn () => redirect()->route('blog.feed'))->name('blog.feed.fallback');
+        Route::get('/category/{slug}', function (string $slug) {
+            $category = Category::where('slug', $slug)->orderByRaw('locale = ? desc', [app()->getLocale()])->firstOrFail();
+
+            return redirect($category->url(), 301);
+        })->name('blog.category.fallback');
+        Route::get('/{slug}', function (string $slug) {
+            $post = Post::published()->where('slug', $slug)->orderByRaw('locale = ? desc', [app()->getLocale()])->firstOrFail();
+
+            return redirect($post->url(), 301);
+        })->name('blog.show.fallback');
+    });
+
     Route::get('/privacy-policy', function () {
         return view('privacy-policy');
-    })->name('privacy-policy');
-
+    })->name('privacy-policy.fallback');
 });
 
-// Language switcher route
+// Language switcher
 Route::get('/locale/{locale}', function ($locale) {
     $availableLocales = config('app.available_locales', ['en']);
-
     if (!in_array($locale, $availableLocales)) {
         abort(404);
     }
-
-    // Store locale in session
     session(['locale' => $locale]);
 
-    // Redirect back to the same page with new locale
-    $previousUrl = url()->previous();
-    $parsedUrl = parse_url($previousUrl);
-
-    // If URL already has a locale prefix, replace it
+    $parsedUrl = parse_url(url()->previous());
     $path = $parsedUrl['path'] ?? '/';
-    foreach ($availableLocales as $availableLocale) {
-        if (str_starts_with($path, '/' . $availableLocale)) {
-            $path = substr($path, strlen('/' . $availableLocale));
-            break;
-        }
+    $query = isset($parsedUrl['query']) ? '?' . $parsedUrl['query'] : '';
+
+    // Strip only a whole locale segment: "/essay" must not lose "es".
+    $localePattern = '#^/(' . implode('|', array_map('preg_quote', $availableLocales)) . ')(?=/|$)#';
+    $path = preg_replace($localePattern, '', $path) ?: '/';
+
+    $newPath = rtrim('/' . $locale . $path, '/');
+
+    // Pages without a localized route (/projects, /login…) stay where they are.
+    try {
+        Route::getRoutes()->match(Request::create($newPath));
+    } catch (HttpException) {
+        return redirect($path . $query);
     }
 
-    // Add new locale prefix
-    $newPath = '/' . $locale . $path;
-
-    return redirect($newPath);
+    return redirect($newPath . $query);
 })->name('locale.switch')->where(['locale' => implode('|', $availableLocales)]);
-// Route::get('/blog', function () {
-//     return view('vendor.binshopsblog.index');
-// })->name('blog');
-
-
-// Route::group(['middleware' => ['web'], 'namespace' => '\BinshopsBlog\Controllers'], function () {
-
-//     /** The main public facing blog routes - show all posts, view a category, rss feed, view a single post, also the add comment route */
-//     Route::group(['prefix' => config('binshopsblog.blog_prefix', 'blog')], function () {
-
-//         Route::get('/', 'BinshopsBlogReaderController@index')
-//             ->name('binshopsblog.index');
-
-//         Route::get('/search', 'BinshopsBlogReaderController@search')
-//             ->name('binshopsblog.search');
-
-//         Route::get('/feed', 'BinshopsBlogRssFeedController@feed')
-//             ->name('binshopsblog.feed'); //RSS feed
-
-//         Route::get('/category{subcategories}', 'BinshopsBlogReaderController@view_category')->where('subcategories', '^[a-zA-Z0-9-_\/]+$')->name('binshopsblog.view_category');
-
-//         //        Route::get('/category/{categorySlug}',
-//         //            'BinshopsBlogReaderController@view_category')
-//         //            ->name('binshopsblog.view_category');
-
-//         Route::get(
-//             '/{blogPostSlug}',
-//             'BinshopsBlogReaderController@viewSinglePost'
-//         )
-//             ->name('binshopsblog.single');
-
-//         // throttle to a max of 10 attempts in 3 minutes:
-//         Route::group(['middleware' => 'throttle:10,3'], function () {
-
-//             Route::post(
-//                 'save_comment/{blogPostSlug}',
-//                 'BinshopsBlogCommentWriterController@addNewComment'
-//             )
-//                 ->name('binshopsblog.comments.add_new_comment');
-//         });
-//     });
-
-//     /* Admin backend routes - CRUD for posts, categories, and approving/deleting submitted comments */
-//     Route::group(['prefix' => config('binshopsblog.admin_prefix', 'blog_admin')], function () {
-
-//         Route::get(
-//             '/search',
-//             'BinshopsBlogAdminController@searchBlog'
-//         )
-//             ->name('binshopsblog.admin.searchblog');
-
-//         Route::get('/', 'BinshopsBlogAdminController@index')
-//             ->name('binshopsblog.admin.index');
-
-//         Route::get(
-//             '/add_post',
-//             'BinshopsBlogAdminController@create_post'
-//         )
-//             ->name('binshopsblog.admin.create_post');
-
-
-//         Route::post(
-//             '/add_post',
-//             'BinshopsBlogAdminController@store_post'
-//         )
-//             ->name('binshopsblog.admin.store_post');
-
-
-//         Route::get(
-//             '/edit_post/{blogPostId}',
-//             'BinshopsBlogAdminController@edit_post'
-//         )
-//             ->name('binshopsblog.admin.edit_post');
-
-//         Route::patch(
-//             '/edit_post/{blogPostId}',
-//             'BinshopsBlogAdminController@update_post'
-//         )
-//             ->name('binshopsblog.admin.update_post');
-
-//         //Removes post's photo
-//         Route::get(
-//             '/remove_photo/{slug}',
-//             'BinshopsBlogAdminController@remove_photo'
-//         )
-//             ->name('binshopsblog.admin.remove_photo');
-
-//         Route::group(['prefix' => "image_uploads",], function () {
-
-//             Route::get("/", "BinshopsBlogImageUploadController@index")->name("binshopsblog.admin.images.all");
-
-//             Route::get("/upload", "BinshopsBlogImageUploadController@create")->name("binshopsblog.admin.images.upload");
-//             Route::post("/upload", "BinshopsBlogImageUploadController@store")->name("binshopsblog.admin.images.store");
-//         });
-
-//         Route::delete(
-//             '/delete_post/{blogPostId}',
-//             'BinshopsBlogAdminController@destroy_post'
-//         )
-//             ->name('binshopsblog.admin.destroy_post');
-
-//         Route::group(['prefix' => 'comments',], function () {
-
-//             Route::get(
-//                 '/',
-//                 'BinshopsBlogCommentsAdminController@index'
-//             )
-//                 ->name('binshopsblog.admin.comments.index');
-
-//             Route::patch(
-//                 '/{commentId}',
-//                 'BinshopsBlogCommentsAdminController@approve'
-//             )
-//                 ->name('binshopsblog.admin.comments.approve');
-//             Route::delete(
-//                 '/{commentId}',
-//                 'BinshopsBlogCommentsAdminController@destroy'
-//             )
-//                 ->name('binshopsblog.admin.comments.delete');
-//         });
-
-//         Route::group(['prefix' => 'categories'], function () {
-
-//             Route::get(
-//                 '/',
-//                 'BinshopsBlogCategoryAdminController@index'
-//             )
-//                 ->name('binshopsblog.admin.categories.index');
-
-//             Route::get(
-//                 '/add_category',
-//                 'BinshopsBlogCategoryAdminController@create_category'
-//             )
-//                 ->name('binshopsblog.admin.categories.create_category');
-//             Route::post(
-//                 '/add_category',
-//                 'BinshopsBlogCategoryAdminController@store_category'
-//             )
-//                 ->name('binshopsblog.admin.categories.store_category');
-
-//             Route::get(
-//                 '/edit_category/{categoryId}',
-//                 'BinshopsBlogCategoryAdminController@edit_category'
-//             )
-//                 ->name('binshopsblog.admin.categories.edit_category');
-
-//             Route::patch(
-//                 '/edit_category/{categoryId}',
-//                 'BinshopsBlogCategoryAdminController@update_category'
-//             )
-//                 ->name('binshopsblog.admin.categories.update_category');
-
-//             Route::delete(
-//                 '/delete_category/{categoryId}',
-//                 'BinshopsBlogCategoryAdminController@destroy_category'
-//             )
-//                 ->name('binshopsblog.admin.categories.destroy_category');
-//         });
-//     });
-// });
