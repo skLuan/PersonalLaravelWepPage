@@ -6,6 +6,7 @@
 /public/hot
 /public/js/filament
 /public/storage
+/database/backups
 /storage/*.key
 /vendor
 .env
@@ -24,3 +25,4 @@ error_log
 /.vscode
 *.png
 *.jpg
+*sql
