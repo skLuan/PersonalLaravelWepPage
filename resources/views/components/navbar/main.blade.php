@@ -49,10 +49,6 @@
                     href="{{ url('/portfolio') }}" {{ $current(request()->routeIs('portfolio')) }}>{{ __('messages.nav.portfolio') }}</a>
             </li>
         </ul>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-1 pt-2">
-            <x-darkmode-button />
-            <x-language-switcher variant="inline" />
-        </div>
         <p id="mobile-social-heading" class="pb-2 pt-2 font-bold">{{ __('messages.footer.follow_me') }}</p>
         <ul class="flex flex-row flex-wrap gap-2" aria-labelledby="mobile-social-heading">
             @foreach ($socialLinks as $link)
@@ -131,10 +127,12 @@
     @endif
 </header>
 
+{{-- Mobile header (every page): blog categories (blog only), then theme and
+     language. Sticky, not fixed: it takes its own space at the top of the
+     page, so no page needs extra top padding for it. --}}
+<div id="mobile-header" class="lg:hidden sticky top-0 z-40 w-full bg-skl-black text-skl-white border-b border-b-skl-grey shadow-sm">
 @if ($isBlog)
-    {{-- Mobile: categories bar on top, search floating above the menu buttons --}}
-    <nav aria-label="{{ __('blog.categories') }}"
-        class="lg:hidden fixed top-0 left-0 z-40 w-full bg-skl-black border-b border-b-skl-grey shadow-sm">
+    <nav aria-label="{{ __('blog.categories') }}" class="border-b border-b-skl-grey">
         <ul class="flex items-center gap-2 overflow-x-auto whitespace-nowrap px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <li class="shrink-0">
                 <a href="{{ route('blog.index') }}" {{ $current(request()->routeIs('blog.index')) }}
@@ -152,6 +150,15 @@
             @endforeach
         </ul>
     </nav>
+@endif
+    <div class="flex items-center justify-between gap-4 px-4 py-2">
+        <x-darkmode-button />
+        <x-language-switcher variant="inline" />
+    </div>
+</div>
+
+@if ($isBlog)
+    {{-- Mobile: search floating above the menu buttons --}}
     @include('blog.partials.nav-search', [
         'id' => 'mobile-blog-search-input',
         'formClass' => 'lg:hidden fixed right-0 bottom-48 z-50 flex flex-row items-center gap-2 mr-4',

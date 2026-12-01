@@ -80,7 +80,8 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 - `config/app.php`: `locale = en`, `fallback_locale = en`, `available_locales = ['en', 'es']`.
 - The `SetLocale` middleware (alias `setlocale`) runs on the `{locale}`-prefixed group and the unprefixed fallback group. It sets `App::setLocale()`, saves the locale in the session, and sets `URL::defaults(['locale' => …])`, so `route('blog.show', ['post' => $slug])` works without passing a locale. It also **removes `locale` from the route parameters** (`forgetParameter`), because Laravel passes route parameters to controllers by position: `BlogController::show(string $slug)` gets the slug, not `es`.
 - Strings live in `resources/lang/{en,es}/messages.php` (nav, home, footer, language switcher), `portfolio.php` and `blog.php`. The keys are flat with dots (`'hero.name'`).
-- `<x-language-switcher />` links to `route('locale.switch', $locale)`. Default `variant="dropdown"` (desktop navbar): fixed ids and an inline script, so render it **once** per page. `variant="inline"` (mobile menu): every locale as a plain link, the current one marked `aria-current`; safe to repeat. `NavigationTest` checks both.
+- `<x-language-switcher />` links to `route('locale.switch', $locale)`. Default `variant="dropdown"` (desktop navbar): fixed ids and an inline script, so render it **once** per page. `variant="inline"` (mobile header): every locale as a plain link, the current one marked `aria-current`; safe to repeat. `NavigationTest` checks both.
+- **Mobile header** (`#mobile-header` in `components/navbar/main.blade.php`, `lg:hidden`, every page): `sticky top-0`, so it takes its own space and no page needs extra top padding. On blog pages its first row is the category bar; the last row always holds the theme toggle and the inline language switcher. The burger menu (bottom right) holds only the links and social icons.
 - The layout sets `<html lang dir>`, with RTL support ready for `ar`, `he`, `fa` and `ur`.
 - Blog content is localized per row (see Blog). `develop/multilang` is superseded and should not be merged.
 
@@ -93,7 +94,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 | `resources/css/app.css` | Tailwind layers and global typography. (`resources/sass/` is legacy and is no longer a Vite input.) |
 | `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` fonts, `darkMode: 'class'`. |
 
-**Dark mode:** an inline `<head>` script applies `localStorage.theme` before paint: `"dark"`, `"light"`, or anything else (`"system"`, missing) = `prefers-color-scheme`. The key is shared with the Filament admin, which writes the same values. `<x-darkmode-button />` sits in the desktop navbar and in the mobile menu on every page. `darkMode_button.js` keeps every toggle in sync, saves the choice, follows OS changes while no explicit choice is saved, and picks up changes from other tabs (`storage` event).
+**Dark mode:** an inline `<head>` script applies `localStorage.theme` before paint: `"dark"`, `"light"`, or anything else (`"system"`, missing) = `prefers-color-scheme`. The key is shared with the Filament admin, which writes the same values. `<x-darkmode-button />` sits in the desktop navbar and in the mobile header on every page. `darkMode_button.js` keeps every toggle in sync, saves the choice, follows OS changes while no explicit choice is saved, and picks up changes from other tabs (`storage` event).
 
 **Analytics:** the layout loads Google Analytics (`GOOGLE_TAG_ID`) and Microsoft Clarity (project ID hard-coded). The privacy policy page and the footer text describe both.
 

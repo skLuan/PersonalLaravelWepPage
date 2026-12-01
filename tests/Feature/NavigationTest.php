@@ -20,17 +20,30 @@ class NavigationTest extends TestCase
     }
 
     #[DataProvider('pages')]
-    public function test_mobile_menu_has_the_language_switcher(string $url, string $current, string $other): void
+    public function test_mobile_header_has_theme_toggle_and_language_switcher(string $url, string $current, string $other): void
     {
         $html = $this->get($url)->assertOk()->getContent();
 
-        // Isolate the mobile menu, so the desktop dropdown doesn't satisfy the test.
-        $this->assertSame(1, preg_match('#<div id="mobile-menu".*?</nav>#s', $html, $menu));
-        $menu = $menu[0];
+        // Isolate the mobile header (it ends before <main>), so the desktop
+        // navbar doesn't satisfy the test.
+        $start = strpos($html, 'id="mobile-header"');
+        $this->assertNotFalse($start, 'mobile header missing');
+        $header = substr($html, $start, strpos($html, '<main', $start) - $start);
 
-        $this->assertStringContainsString('data-language-switcher="inline"', $menu);
-        $this->assertMatchesRegularExpression('#aria-current="true" lang="' . $current . '"#', $menu);
-        $this->assertStringContainsString('href="' . route('locale.switch', $other) . '"', $menu);
+        $this->assertStringContainsString('data-theme-toggle', $header);
+        $this->assertStringContainsString('data-language-switcher="inline"', $header);
+        $this->assertMatchesRegularExpression('#aria-current="true" lang="' . $current . '"#', $header);
+        $this->assertStringContainsString('href="' . route('locale.switch', $other) . '"', $header);
+    }
+
+    public function test_the_burger_menu_no_longer_holds_them(): void
+    {
+        $html = $this->get('/es')->getContent();
+        $start = strpos($html, 'id="mobile-menu"');
+        $menu = substr($html, $start, strpos($html, '</nav>', $start) - $start);
+
+        $this->assertStringNotContainsString('data-theme-toggle', $menu);
+        $this->assertStringNotContainsString('data-language-switcher', $menu);
     }
 
     public function test_desktop_dropdown_is_rendered_once(): void

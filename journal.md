@@ -29,6 +29,35 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-01: Theme toggle and language switcher in a mobile header; privacy page overflow
+
+**Branch:** `develop/blog` (main checkout) · **Goal:** Luan's screenshot: move both controls out of the burger menu into the top bar on mobile.
+
+### Done
+- New `#mobile-header` (`lg:hidden`, on every page, `sticky top-0`, always `bg-skl-black`):
+  - On blog pages, row 1 is the existing category bar. It was its own `fixed` nav and is now inside the header.
+  - The last row has the dark-mode toggle (left) and `<x-language-switcher variant="inline">` (right).
+  - Both controls were removed from the burger menu.
+- **Sticky instead of fixed**: the header takes its own space in the flow, so no page needed new top padding.
+- **Privacy pages were wider than a phone** (`scrollWidth` 441 vs 402 px, from the long Google URLs). Fixed with `[overflow-wrap:anywhere]` on the section. This was a pre-existing bug, found while checking the header.
+- `NavigationTest`: the controls are now checked in `#mobile-header`, plus a new test that the burger menu no longer contains them.
+- Docs: `architecture.md`.
+
+### ✅ Works (verified)
+- `php artisan test` **65 passed**, `npm test` **31 passed**.
+- Playwright on :8080, 402×874 mobile emulation:
+  - The header sits at the top of `/es`, `/en/portfolio`, `/es/blog`, a category, a post and privacy: 49 px tall, or 102 px on the blog with categories.
+  - The first content in `<main>` starts below it, so nothing is covered.
+  - After scrolling to 300/700/1500/3000 px, `getBoundingClientRect().top` stays 0, and `elementFromPoint` at the top is the header.
+  - Tapping the toggle sets dark mode, and tapping "English" on `/es/blog/category/memento-mori` goes to `/en/…` (200). 0 page errors.
+  - On desktop (1280) the header is hidden.
+  - Every checked page now has `scrollWidth` = viewport width.
+
+### ❔ Not verified
+- Real phones (iOS Safari's dynamic toolbar with `sticky`). Headless screenshots taken after a programmatic `scrollTo` showed a grey band above the header, while the DOM said it was at `top: 0`. Screenshots after real wheel scrolling show it correctly, so this looks like a screenshot artifact. Not confirmed on a device.
+
+---
+
 ## 2026-12-01: Language switcher in the mobile menu
 
 **Branch:** `develop/blog` (main checkout, directly) · **Goal:** Luan's screenshot of `/es/blog/category/memento-mori` at 402 px: there was no way to change language on mobile.
