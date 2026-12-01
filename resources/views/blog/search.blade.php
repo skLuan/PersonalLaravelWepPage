@@ -3,9 +3,10 @@
 @section('content')
     <x-three-canvas />
     <div class="relative z-10 px-4 lg:px-16 mt-36">
-        <nav aria-label="{{ __('blog.breadcrumb') }}" class="mb-4 text-sm">
-            <a href="{{ route('blog.index') }}" class="text-skl-yellow">{{ __('blog.title') }}</a> / {{ __('blog.search.title') }}
-        </nav>
+        @include('blog.partials.breadcrumb', ['items' => [
+            ['label' => __('blog.title'), 'url' => route('blog.index')],
+            ['label' => __('blog.search.title')],
+        ]])
         <h1 class="text-skl-white-true rounded-sm bg-skl-purple px-6 py-6 my-6 shadow-xl w-fit shadow-skl-purple">
             {{ $term !== '' ? __('blog.search.results_for', ['term' => $term]) : __('blog.search.title') }}
         </h1>

@@ -35,6 +35,15 @@ return [
     'lang.english' => 'English',
     'lang.spanish' => 'Español',
     'lang.switch_to' => 'Cambiar a :language',
+    'lang.label' => 'Idioma',
+
+    // Accessibility
+    'a11y.skip_to_content' => 'Saltar al contenido principal',
+    'a11y.main_nav' => 'Navegación principal',
+    'a11y.footer_nav' => 'Navegación del pie de página',
+    'a11y.sections' => 'Secciones del sitio',
+    'a11y.back_to_top' => 'Volver arriba',
+    'a11y.dark_mode' => 'Modo oscuro',
 
     // Common
     'loading' => 'Cargando...',

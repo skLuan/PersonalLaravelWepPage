@@ -11,7 +11,11 @@ export function initMobileMenu(root = document) {
     const isOpen = () => menuBtn.classList.contains("border-skl-pink");
 
     function toggle() {
-        mobileMenu.classList.toggle("translate-x-full");
+        const opening = !isOpen();
+        // `invisible` keeps the off-screen links out of the tab order / a11y tree.
+        mobileMenu.classList.toggle("translate-x-full", !opening);
+        mobileMenu.classList.toggle("invisible", !opening);
+        menuBtn.setAttribute("aria-expanded", opening ? "true" : "false");
         mobileMenu.classList.toggle("mx-1");
         menuBtn.classList.toggle("border-skl-pink");
         menuBtn.classList.toggle("border-skl-purple");
@@ -23,6 +27,12 @@ export function initMobileMenu(root = document) {
     root.addEventListener("click", (e) => {
         if (isOpen() && !menuBtn.contains(e.target) && !mobileMenu.contains(e.target)) {
             toggle();
+        }
+    });
+    root.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && isOpen()) {
+            toggle();
+            menuBtn.focus();
         }
     });
     menuBtn.addEventListener("click", toggle);
@@ -37,6 +47,8 @@ export function initBackToTop(root = document, win = window) {
         const visible = win.scrollY >= win.innerHeight;
         topBtn.parentElement.style.transform = visible ? "translateX(0)" : "translateX(60px)";
         topBtn.style.pointerEvents = visible ? "auto" : "none";
+        topBtn.tabIndex = visible ? 0 : -1;
+        topBtn.setAttribute("aria-hidden", visible ? "false" : "true");
     };
 
     win.addEventListener("scroll", update, { passive: true });

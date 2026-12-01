@@ -11,6 +11,7 @@ return [
     'by' => 'Por',
     'categories' => 'Categorías',
     'category' => 'Categoría',
+    'all_posts' => 'Todas',
     'also_in' => 'También disponible en',
     'back' => 'Volver al blog',
     'draft_notice' => 'Vista previa: esta publicación no está publicada.',
