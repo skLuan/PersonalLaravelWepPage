@@ -29,6 +29,46 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-11-30: 3D merge, Alpine fixed on every page (#16), dead code removed, JS tests in CI
+
+**Branch:** `develop/blog` (merge `11609b5`, then fast-forward to `a927ad1` from the short-lived worktree branch `fix/phase0-cleanup`) · **Goal:** merge `feat/3d-cleanup` and continue with the plan.
+
+### Done
+- **Merged `feat/3d-cleanup`** (`11609b5`). It was a real merge, because `develop/blog` had gained the Hostinger deploy commits (`4013259`, `f84ce2a`). Conflicts: `.gitignore` and `journal.md`, both resolved by keeping both sides (the journal entries in date order). Removed the 3D worktree, the `luane-3d` container, the `luane_3d_node_modules` volume and the branch.
+- **#16**: `darkMode_button.js` threw `TypeError` on every page without the toggle. Because `app.js` imports it, `app.js` stopped before `Alpine.start()`. Both global modules now do nothing when their elements are missing, and the toggle shows the current theme on load. The duplicate theme-on-load block was removed (the layout's inline script already does this). Back-to-top now gets its correct state on load instead of only after the first scroll.
+- **Dead code**:
+  - `/inWork` route and view (#7). The Spanish CV link it held was moved into the plan's "CV page" item.
+  - Root `lang/` (#12): `diff` against `vendor/laravel/framework/.../lang/en` showed unmodified Laravel 10 defaults (`auth`, `pagination` identical; `passwords` differs only in a comment; `validation` lacks newer rules). Deleted, not moved.
+  - Unused 3D experiments: cube, cylinder, sphere, cone, material, meshGroup, aiVehicle, controls and mathUtils. `LoaderManager` and `coordenatesSettler` are kept for Phase 2.
+- **CI**: `tests.yml` has new `js` (`npm test`) and `memory` (`npm run test:memory` in the Playwright 1.49.1 image) jobs. `deploy.yml` calls `tests.yml`, so deploys wait for them.
+- Tests: `tests/js/unit/ui.test.js` (5). Docs: `plan.md`, `CLAUDE.md` gotchas, `architecture.md`, `development.md`.
+
+### ✅ Works (verified)
+- Main stack after `docker compose restart node`: `docker compose exec node npm test` gives 22 passed (before the cleanup); the documented node-container command works.
+- **Real pages on :8080** (Playwright in the Playwright image, on the `luane_default` network, with a small TCP proxy so `localhost:8080`/`:5174` reach the stack):
+  - After the 3D merge: `/en/portfolio` and `/es/blog` create the canvas and show the levels (screenshots in `../PersonalLaravelWepPage-wt/3d-shots/real-*.png`). The only page error was #16.
+  - After the cleanup: `/`, `/es`, `/en/portfolio`, `/es/blog`, a single post and `/login` all have `window.Alpine` started and **0 page errors**. On the single post, the dark-mode toggle switches to dark and saves `localStorage.theme = "dark"`.
+- Worktree code, before the fast-forward:
+  - `php artisan optimize` OK, `php artisan test` **63 passed**, `/inWork` gone from `route:list`.
+  - `npm test` **27 passed**.
+  - CI simulation (clean copy, `npm ci`, Playwright image): `npm test` 27 passed, `npm run test:memory` 6 passed.
+
+### ❌ Broken / not working
+- Nothing new found.
+
+### ❔ Not verified
+- The new `js` and `memory` jobs have not run on GitHub Actions yet. They were only simulated locally in the same image. They will first run on the next push to `develop/**`.
+- In the main checkout, `resources/views/blog/index.blade.php` and `components/navbar/main.blade.php` have **uncommitted changes that aren't from this session**. They were left alone. The :8080 checks above ran with them in place.
+
+### Not a bug (checked)
+- Navbar "active" link: on `/en/portfolio`, "Blog" looks highlighted (pink, bold) and "Portfolio" doesn't. That is the design: `a.active` in `app.css` makes the current link yellow, regular weight and smaller.
+
+### Next (needs Luan's decision)
+- **#13 Track images**: commit `public/imgs/*` (profile photo, hero) and the mesh textures to git, or serve them from elsewhere.
+- **`/dashboard` and `/profile`**: now that admin is Filament (`/admin`), drop the Breeze dashboard/profile and send logins to `/admin`, or give them a working layout.
+
+---
+
 ## 2026-11-27: 3D engine as World + levels, GPU memory leak, JS memory tests
 
 **Branch:** `feat/3d-cleanup` (worktree `../PersonalLaravelWepPage-wt/3d-cleanup`, from `develop/blog` at `c90ac2c`) · **Goal:** Phase 2 cleanup. Luan suspected a memory leak and asked for it to be tested; portfolio and blog become levels of one World ("meta game").
