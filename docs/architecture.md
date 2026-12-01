@@ -18,7 +18,7 @@ Blade: layouts/app ─ navbar ─ @yield('content') ─ footer
   │      ├─ @vite app.css + app.js            (every page)
   │      └─ @vite 3dMain.js                    (routes portfolio* / blog.*)
   ▼
-Browser: <x-three-canvas/> #scene-container ◄── 3dMain.js → PortfolioWorld | BlogWorld
+Browser: <x-three-canvas/> #scene-container ◄── 3dMain.js → World (once) → PortfolioLevel | BlogLevel
 ```
 
 ## Routes
@@ -91,7 +91,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 | File | Role |
 |---|---|
 | `resources/js/app.js` | Loaded on every page: iconify-icon, Alpine, `menu_buton.js` (mobile menu and back-to-top), `darkMode_button.js`. |
-| `resources/js/3dMain.js` | Separate Vite entry. Finds `#scene-container` and picks `PortfolioWorld` for `/portfolio`, `BlogWorld` for `/blog`, or `PortfolioWorld` as the default. Then it runs `await world.init()` and `world.start()`. |
+| `resources/js/3dMain.js` | Separate Vite entry (~2 kB). Finds `#scene-container`, waits for the browser to be idle, then loads three.js/yuka with a dynamic `import()`. It creates one `World`, loads the level named by `data-level` on the container (or by the URL: `/blog` → blog, otherwise portfolio) and starts it. Exports `ready`, a promise that resolves to the World. |
 | `resources/css/app.css` | Tailwind layers and global typography. (`resources/sass/` is legacy and is no longer a Vite input.) |
 | `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` fonts, `darkMode: 'class'`. |
 
@@ -101,31 +101,40 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 
 ## 3D engine (`resources/js/World/`)
 
+The engine is split into a **World** (the "meta game", created once per page) and **levels** (what each page shows). They are called levels, not scenes, so they aren't confused with `THREE.Scene`; there is one `THREE.Scene`, owned by the World.
+
 ```
 World/
-├── PortfolioWorld.js / BlogWorld.js   scene setup per page (near-identical; BlogWorld passes its own path + colors)
-├── World.js                           original prototype (single cone on a path), not used by 3dMain
+├── World.js                           the meta game: renderer, camera, lights, Loop, Resizer,
+│                                      scroll / visibility / reduced-motion input; loadLevel(), dispose()
+├── levels/
+│   ├── Level.js                       base level: path + school of squids, onScroll/onResize, dispose()
+│   ├── PortfolioLevel.js BlogLevel.js config only (colors, waypoints)
+│   └── index.js                       registry { id → Level } + levelFor({ id, pathname })
 ├── components/
-│   ├── camera.js scene.js lights.js material.js meshGroup.js cube/cone/sphere/cylinder.js
-│   ├── PathCreator.js                 YUKA.Path + THREE.LineLoop visual, responsive waypoints
-│   └── squid.js                       builds a squid (currently a scaled cone) + its Yuka vehicle
+│   ├── camera.js scene.js lights.js   used by World
+│   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place
+│   ├── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
+│   └── material.js meshGroup.js cube/cone/sphere/cylinder.js   unused experiments
 └── systems/
-    ├── Loop.js                        renderer.setAnimationLoop → tick(delta) on every updatable
-    ├── Resizer.js                     keeps camera aspect / renderer size in sync with the container
+    ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
+    ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
     ├── renderer.js                    WebGLRenderer { antialias, alpha }
-    ├── entityManager.js               YUKA.EntityManager wrapped with tick()
-    ├── vehicleCreator.js              YUKA.Vehicle + render sync + VehicleStateController
-    ├── VehicleStateController.js      steering "states": wander, follow path, on-path, separation/cohesion
-    ├── LoaderManager.js               singleton THREE.LoadingManager
-    ├── coordenatesSettler.js          DOM element → Yuka world coords (for DOM-driven paths)
-    └── controls.js helpers.js mathUtils.js aiVehicle.js
+    ├── VehicleStateController.js      per vehicle: own Yuka path, states "follow" / "wander"
+    ├── helpers.js                     grid + axes (only with ?debug3d)
+    └── LoaderManager.js coordenatesSettler.js controls.js mathUtils.js aiVehicle.js   unused (kept for
+                                       the .glb model and DOM-driven paths, Phase 2)
 ```
 
-**How a frame works:** `Loop` calls `tick(delta)` on each entry in `updatables` (camera, the squid `EntityManager`, `PathCreator`). The entity manager advances Yuka. Each vehicle's steering behaviours update its `worldMatrix`, and the `sync` callback copies that into the Three.js mesh (`matrixAutoUpdate = false`). Then the renderer draws the scene.
+**Lifecycle:** `new World(container)` → `await world.loadLevel(PortfolioLevel)` → `world.start()`. `loadLevel()` disposes the current level first. `world.dispose()` unloads the level, removes every DOM listener (they all share one `AbortController`), disposes geometries and materials, and calls `renderer.dispose()` + `forceContextLoss()`. All of this is covered by the memory tests (see [development.md](development.md#javascript-tests)).
 
-**Camera:** the camera sits top-down at `(0, 120, 0)`. On scroll, its `z` moves by `scrollDelta × 0.03`, so the scene "travels" with the page.
+**How a frame works:** `Loop` calls `tick(delta)` on the current level. The level advances its Yuka `EntityManager`. Each vehicle's steering behaviours update its `worldMatrix`, and the `sync` callback copies that into the Three.js mesh (`matrixAutoUpdate = false`, so the mesh's own position/rotation/scale are ignored). Then the renderer draws the scene. The loop only runs while the world is started, the tab is visible and `prefers-reduced-motion` is off; otherwise the World renders single still frames (on load, scroll and resize).
 
-**Squids:** `init()` creates 5 squids at random positions. Each one gets a copy of the `PathCreator` path, wander + separation + cohesion behaviours, and a neighbourhood radius of 10.
+**Camera:** top-down at `(0, level.config.camera.height, 0)` = `(0, 120, 0)`. Its `z` is `scrollY × 0.03`, so the scene "travels" with the page.
+
+**Squids:** a level creates 5 squids at random positions, sharing one cone geometry and one material. Each vehicle has its own copy of the level's waypoints (Yuka paths keep a per-path "current waypoint" index), and four behaviours created once: follow path, wander, separation and cohesion. Scrolling past `scatterScrollY` (500 px) switches every squid to "wander" (only wander active); scrolling back switches them to "follow". A level can define `narrowWaypoints` for viewports ≤ 500 px; on resize the path line and every vehicle switch together.
+
+**Add a level:** create `levels/HomeLevel.js` extending `Level` with `static id = "home"` and a `static config`, register it in `levels/index.js`, and render `<div id="scene-container" data-level="home">` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
 
 ## Legacy: Notion integration
 

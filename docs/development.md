@@ -123,9 +123,11 @@ Then check `/admin/posts`, rename the categories created for the second language
 **Add a page with the 3D background:**
 1. Render `<x-three-canvas />` at the top of the section.
 2. Make the route name match `portfolio*` or `blog.*`, or extend the `@if` in `layouts/app.blade.php` that includes `3dMain.js`.
-3. If the page needs its own scene, add a branch in `resources/js/3dMain.js`.
+3. If the page needs its own scene, add a **level** (see [architecture.md → 3D engine](architecture.md#3d-engine-resourcesjsworld)) and pick it with `data-level` on `#scene-container`.
 
-**Add something animated to a world:** give the object a `tick(delta)` method and push it to `loop.updatables`.
+**Add something animated to a level:** add the object under `this.root` in the level's `load()` and update it from the level's `tick(delta)`. Push anything with a `dispose()` (geometries, materials, textures) to `this.disposables`, and register DOM listeners with `{ signal: this.world.events.signal }`, so they are freed with the level and the world. Run `npm test` and `npm run test:memory` afterwards.
+
+**Debug the 3D scene:** add `?debug3d` to the URL for the grid, axes and a click logger that prints world coordinates.
 
 ## Tests
 
@@ -137,6 +139,27 @@ php artisan test                             # native: create a `testing` databa
 `phpunit.xml` uses `DB_DATABASE=testing` on the `.env` connection (a real `DB_DATABASE` env var wins, e.g. `DB_DATABASE=testing_fil php artisan test` for a worktree). Besides the Breeze auth/profile tests: `BlogLocaleTest` (blog per locale, redirects, drafts, search, pagination, RSS, language switcher), `AdminPanelTest` (panel access and pages), `ImportBinshopsBlogTest` (import command) and `AccessControlTest` (closed registration, unique route names, `user:create`). Status on 2026-11-26: **63 passed**. CI runs the same suite on PHP 8.4 + MariaDB 11.4 (`.github/workflows/tests.yml`, see Deployment).
 
 Two checkouts running tests at the same time (for example a git worktree plus the main stack) share the `testing` database, and `RefreshDatabase` in one will break the other. Run them one at a time.
+
+### JavaScript tests
+
+The 3D engine has two suites under `tests/js/`. They don't need Laravel or the database: a harness page (`tests/js/harness/world/`, served by `tests/js/vite.config.js`) loads the real `resources/js/3dMain.js`.
+
+```bash
+# unit tests (Vitest + jsdom, fake renderer, ~2 s); any Node 22 container
+docker compose run --rm node sh -c "npm install && npm test"
+
+# memory tests (Playwright + headless Chromium with software WebGL, ~40 s)
+docker run --rm --init --ipc=host -v "$PWD:/var/www" -v luane_node_modules:/var/www/node_modules \
+  -w /var/www mcr.microsoft.com/playwright:v1.49.1-noble npm run test:memory
+
+# look at the harness yourself: http://localhost:5175/world/?level=blog&debug3d
+npm run harness   # inside a container that publishes port 5175, with VITE_IN_DOCKER=1
+```
+
+- **Unit** (`tests/js/unit/`): `dispose()` removes every window/document listener and frees renderer and canvas; switching levels 50× disposes every geometry and material; steering behaviors don't pile up on scroll; resize updates path and squids together and reuses the GPU buffer; reduced motion, hidden tab and the frame-step cap.
+- **Memory** (`tests/js/memory/world.spec.js`): after a forced GC, checks the JS heap, window/document listeners (CDP `DOMDebugger.getEventListeners`) and live WebGL buffers/textures/programs/contexts (counted by `gl-counter.js`, which wraps `create*`/`delete*`). Scenarios: 30 resizes + 50 scrolls per level, 20 level switches, 15 world create/dispose cycles, and reduced motion.
+- The Playwright npm package is pinned to **1.49.1** to match the Docker image; upgrade both together.
+- Baseline before the 2026-11-27 refactor: **one WebGL buffer leaked per resize event** (+30 after 30 resizes), heap and listeners flat.
 
 ## Building for production
 
@@ -218,6 +241,6 @@ Production checklist:
 | `develop/blog` | Active. Laravel 12 + Filament admin, own blog models, portfolio, i18n. |
 | `main` | Behind `develop/blog`; PRs target it. |
 | `ci/deploy-hostinger` | 2 commits (GitHub Actions deploy), branched from `main` **before** the Docker setup: its `vite.config.js` is the old one (port 8000). Rebase it on `develop/blog` before working on it, or Vite in Docker breaks (see the stale `public/hot` note above). |
-| `feat/3d-cleanup` | Worktree `../PersonalLaravelWepPage-wt/3d-cleanup`, no commits yet. |
+| `feat/3d-cleanup` | Merged into `develop/blog` on 2026-11-30 (3D World + levels, GPU leak fix, JS tests). |
 
 `develop/multilang`, `fix/blog-locale-auth`, `blog/larablog`, `blog/notion`, `develop/threejs`, `develop/views` and `portfolio` were merged and deleted on 2026-11-26 (locally and on GitHub).

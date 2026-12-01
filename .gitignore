@@ -26,3 +26,5 @@ error_log
 *.png
 *.jpg
 *sql
+/test-results
+/playwright-report

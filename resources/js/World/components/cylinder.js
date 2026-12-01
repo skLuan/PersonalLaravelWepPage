@@ -3,7 +3,7 @@ import {
   Color,
   MeshBasicMaterial,
   CylinderGeometry,
-} from "/node_modules/three/build/three.module.js";
+} from "three";
 import { createMaterial, loadTexture } from "./material.js";
 
 function createCylinder(
