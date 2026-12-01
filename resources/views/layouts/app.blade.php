@@ -7,7 +7,7 @@
 
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Laravel') }}</title>
+    <title>{{ isset($title) && $title ? $title . ' · ' . config('app.name', 'Laravel') : config('app.name', 'Laravel') }}</title>
 
     <script>
         // Apply the theme before paint. localStorage.theme is shared with the
@@ -65,10 +65,14 @@
 </head>
 
 <body class="antialiased bg-skl-white text-skl-black dark:text-skl-white dark:bg-skl-black font-skl-nunito">
+    <a href="#main-content"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-skl-purple focus:text-skl-white-true focus:rounded-sm">
+        {{ __('messages.a11y.skip_to_content') }}
+    </a>
     <div id="app" class="relative">
         <x-navbar.main />
 
-        <main class="py-4 !pb-20 max-w-[1400px] mx-auto lg:pt-28">
+        <main id="main-content" tabindex="-1" class="focus:outline-none py-4 !pb-20 max-w-[1400px] mx-auto lg:pt-28">
             @yield('content')
         </main>
         <x-footer />

@@ -5,9 +5,10 @@
     <div class="relative z-10 px-4 lg:px-16">
         <header class="mb-12 lg:min-h-[40dvh] mt-36">
             @if ($category)
-                <nav aria-label="{{ __('blog.breadcrumb') }}" class="mb-4 text-sm">
-                    <a href="{{ route('blog.index') }}" class="text-skl-yellow">{{ __('blog.title') }}</a> / {{ $category->name }}
-                </nav>
+                @include('blog.partials.breadcrumb', ['items' => [
+                    ['label' => __('blog.title'), 'url' => route('blog.index')],
+                    ['label' => $category->name],
+                ]])
                 <h1 class="text-skl-white-true rounded-sm bg-skl-purple px-6 py-6 my-12 shadow-xl w-fit shadow-skl-purple">{{ $category->name }}</h1>
                 @if ($category->description)
                     <p class="bg-skl-black-50 inline-block">{{ $category->description }}</p>
@@ -19,7 +20,7 @@
                     <p class="bg-skl-black-50 inline-block">{{ __('blog.intro') }}</p>
                 </div>
             @endif
-            @include('blog.partials.search-form')
+
         </header>
 
         <section class="mx-auto lg:max-w-[80%]" aria-label="{{ __('blog.title') }}">

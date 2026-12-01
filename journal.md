@@ -29,6 +29,31 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-11-30: Merge `a11y/semantic-review` into `develop/blog`
+
+**Branch:** `develop/blog` (main checkout switched from `a11y/semantic-review`) · **Goal:** get all the changes into `develop/blog`: the accessibility work (`90d7a04`) and the dark-mode/images/Breeze cleanup (`9546b98`).
+
+### Done
+- `git merge --no-ff a11y/semantic-review`. 5 conflicts:
+  - `resources/lang/{en,es}/messages.php`: kept the a11y side, which has all the `a11y.*` keys plus `lang.label`. `a11y.dark_mode` appears once (both sides used the same key).
+  - `components/darkmode-button.blade.php`: kept the `develop/blog` version (`data-theme-toggle`, no fixed id). It already had the a11y side's `role="switch"`, label and focus ring. The a11y version still used `id="check-dark-mode"`/`.toggler`, which the current JS no longer reads.
+  - `components/navbar/main.blade.php` and `home.blade.php`: took the a11y versions (restructured with landmarks, `$current()` / `aria-current`, social links loop), then re-applied the three changes from `develop/blog`: the toggle in the mobile menu (after the links list), `text-skl-white` on `#mobile-menu`, and the toggle next to the language switcher on desktop. Also re-applied `text-skl-white` on the home description box.
+- Auto-merged cleanly: `layouts/app.blade.php` (theme script + skip link + `#main-content`), `menu_buton.js` (a11y's `aria-expanded`/Escape/`invisible`), `blog/show` (no toggle of its own).
+
+### ✅ Works (verified)
+- Main stack (`luane-app`, now on `develop/blog`): `php artisan optimize` OK, `php artisan test` **60 passed**. `docker compose exec node npm test` **31 passed**. `npm run test:memory` **6 passed** (clean copy in the Playwright image).
+- Browser on :8080 (Playwright through the stack network), 1280 and 390 px:
+  - `/en`, `/en/portfolio`, `/es/blog`: 0 page errors, Alpine started.
+  - The toggle (desktop navbar; mobile menu after opening it) sets dark, saves `"dark"`, keeps both toggles checked, and `/es/blog` then loads dark.
+  - Mobile menu: `aria-expanded` is `"true"` when open and `"false"` after Escape.
+  - The blog category bar and search (a11y branch) render next to the toggle (screenshots in `../PersonalLaravelWepPage-wt/checks/shots/merged-*`).
+
+### ❔ Not verified
+- Screen-reader behaviour of the a11y changes (only attributes and keyboard Escape were checked).
+- Nothing pushed; GitHub Actions (`js`, `memory` jobs) still hasn't run.
+
+---
+
 ## 2026-11-30: Images in git, Breeze dashboard/profile removed, site-wide dark-mode toggle
 
 **Branch:** `feat/global-theme-cleanup` (worktree `../PersonalLaravelWepPage-wt/theme`, from `develop/blog` at `eb3d658`) · **Goal:** Luan's answers: (1) put the images in git, (2) delete `/dashboard` and `/profile`, (3) make the colour switch global without breaking anything, using the #16 fix.

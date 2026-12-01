@@ -11,6 +11,7 @@ return [
     'by' => 'By',
     'categories' => 'Categories',
     'category' => 'Category',
+    'all_posts' => 'All',
     'also_in' => 'Also available in',
     'back' => 'Back to the blog',
     'draft_notice' => 'Preview: this post is not published.',

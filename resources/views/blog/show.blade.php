@@ -7,12 +7,15 @@
             <p role="status" class="lg:w-7/12 lg:mx-auto border border-skl-yellow text-skl-yellow p-2 my-4">{{ __('blog.draft_notice') }}</p>
         @endunless
 
-        <nav aria-label="{{ __('blog.breadcrumb') }}" class="lg:w-7/12 lg:mx-auto text-sm mt-8">
-            <a href="{{ route('blog.index') }}" class="text-skl-yellow">{{ __('blog.title') }}</a>
-            @if ($category = $post->categories->first())
-                / <a href="{{ $category->url() }}" class="text-skl-yellow">{{ $category->name }}</a>
-            @endif
-        </nav>
+        @php($primaryCategory = $post->categories->first())
+        @include('blog.partials.breadcrumb', [
+            'class' => 'lg:w-7/12 lg:mx-auto text-sm mt-8',
+            'items' => array_values(array_filter([
+                ['label' => __('blog.title'), 'url' => route('blog.index')],
+                $primaryCategory ? ['label' => $primaryCategory->name, 'url' => $primaryCategory->url()] : null,
+                ['label' => $post->title],
+            ])),
+        ])
 
         <article class="lg:w-7/12 lg:mx-auto">
             <header class="blog_post_header relative mb-12">

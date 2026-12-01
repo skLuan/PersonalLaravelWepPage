@@ -35,6 +35,14 @@ return [
     'lang.english' => 'English',
     'lang.spanish' => 'Español',
     'lang.switch_to' => 'Switch to :language',
+    'lang.label' => 'Language',
+
+    // Accessibility
+    'a11y.skip_to_content' => 'Skip to main content',
+    'a11y.main_nav' => 'Main navigation',
+    'a11y.footer_nav' => 'Footer navigation',
+    'a11y.sections' => 'Site sections',
+    'a11y.back_to_top' => 'Back to top',
     'a11y.dark_mode' => 'Dark mode',
 
     // Common
