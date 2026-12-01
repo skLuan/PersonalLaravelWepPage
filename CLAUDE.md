@@ -64,7 +64,7 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 ## Conventions
 
 - **Colors:** use the `skl-*` Tailwind tokens (`skl-black`, `skl-grey`, `skl-white`, `skl-pink` `#DC105F`, `skl-yellow` `#FFC030`, `skl-purple` `#301770`). Fonts are `font-skl-titles` (Chakra Petch) and `font-skl-nunito`.
-- **Dark mode:** toggle the `dark` class on `<html>`. The choice is saved in `localStorage.theme`, and an inline script in the layout applies it before paint.
+- **Dark mode:** the `dark` class on `<html>`. `localStorage.theme` is `"light"`, `"dark"`, or `"system"`/missing (follow the OS); the key is shared with the Filament admin. The inline script in the layout applies it before paint and `resources/js/darkMode_button.js` (`isDark()`) must use the same rule. `<x-darkmode-button />` (navbar + mobile menu) can appear any number of times. Both themes must stay readable: on the dark `bg-skl-black-90` boxes, set `text-skl-white` explicitly (the body text is black in light mode).
 - **Strings:** never hard-code UI text. Add it to **both** `resources/lang/en/*.php` and `resources/lang/es/*.php`. Files use flat dotted keys (`'nav.home' => ...`), read with `__('messages.nav.home')`.
 - **3D:** page-specific content lives in a **level** (`World/levels/`), never in `World`. A level puts its objects under `this.root`, pushes anything with `dispose()` to `this.disposables`, updates them in `tick(delta)`, and registers DOM listeners with `{ signal: this.world.events.signal }`. Don't create objects or listeners per frame or per resize/scroll event. Yuka-driven meshes set `matrixAutoUpdate = false` and sync from `entity.worldMatrix`. `npm test` + `npm run test:memory` must pass (they catch leaked WebGL objects and listeners). `?debug3d` shows helpers.
 - **3D bundle:** `3dMain.js` is only included on routes named `portfolio*` or `blog.*` (see the layout). Pages that want the canvas also render `<x-three-canvas />`.
@@ -79,9 +79,8 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 - **Deploy:** every push to `main` runs the tests and then deploys to Hostinger (`.github/workflows/deploy.yml`, which calls `tests.yml`). CI and the dev image use PHP 8.4, like the server. See `docs/development.md` → Deployment.
 - A root `lang/` folder would be ignored, because Laravel prefers `resources/lang/` when it exists. (The old one, unmodified framework defaults, was deleted 2026-11-30; English validation/auth messages come from the framework.)
 - `app.js` imports `menu_buton.js` and `darkMode_button.js` on **every** page. A module that throws at import time stops `app.js` before `Alpine.start()`, so these modules must do nothing when their elements are missing (`tests/js/unit/ui.test.js` checks it).
-- `.gitignore` excludes `*.png` and `*.jpg`, so `public/imgs/*` (profile photo, hero) is not in git.
-- `/dashboard` and `/profile` use `<x-app-layout>`, which renders `layouts/app.blade.php`. That layout uses `@yield('content')`, not `$slot`, so the Breeze page content is probably not shown (not checked in a browser).
-- Blog uploads go to `public/blog_images/` (the `blog` disk), which is untracked. Any deploy that syncs `public/` with `--delete` must exclude it.
+- Site images (`public/imgs/`, `public/3d_meshes/`) are in git and deployed. Blog uploads go to `public/blog_images/` (the `blog` disk), which is gitignored. Any deploy that syncs `public/` with `--delete` must exclude it (`deploy.yml` does).
+- There is no Breeze `/dashboard` or `/profile`: after login users land on `/admin`, and the account page is Filament's `/admin/profile`.
 - Unstyled pages + CORS errors for `127.0.0.1:8000/@vite/client` = stale `public/hot`. It happens when Vite is killed or reloads with an old `vite.config.js` (e.g. on `ci/deploy-hostinger`). `docker compose restart node` fixes it. The only local stack is compose project `luane`.
 - Filament's assets (`public/{js,css,fonts}/filament`) are gitignored. `composer install` regenerates them (`filament:upgrade` in `post-autoload-dump`).
 - Blade 12 treats `@context` as a directive: write `@@context` in inline JSON-LD.

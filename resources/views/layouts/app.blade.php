@@ -10,15 +10,16 @@
     <title>{{ config('app.name', 'Laravel') }}</title>
 
     <script>
-        // On page load, apply saved theme or default to system
-        if (
-            localStorage.theme === "dark" ||
-            (!("theme" in localStorage) && window.matchMedia("(prefers-color-scheme: dark)").matches)
-        ) {
-            document.documentElement.classList.add("dark");
-        } else {
-            document.documentElement.classList.remove("dark");
-        }
+        // Apply the theme before paint. localStorage.theme is shared with the
+        // Filament admin: "dark" | "light" | "system" (or missing) = follow the OS.
+        // Keep in sync with resources/js/darkMode_button.js.
+        (function () {
+            var theme = null;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            var dark = theme === "dark" ||
+                (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.classList.toggle("dark", dark);
+        })();
     </script>
 
 

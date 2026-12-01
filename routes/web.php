@@ -3,7 +3,6 @@
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BlogFeedController;
 use App\Http\Controllers\PortfolioController;
-use App\Http\Controllers\ProfileController;
 use App\Models\Category;
 use App\Models\Post;
 use Illuminate\Http\Request;
@@ -21,15 +20,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 require __DIR__ . '/auth.php';
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
-
-Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
+// No Breeze dashboard/profile: after login users go to /admin
+// (RouteServiceProvider::HOME); name, email and password are edited on
+// Filament's profile page (/admin/profile).
 
 Route::redirect('/privacy', '/privacy-policy');
 Route::redirect('/privacypolicy', '/privacy-policy');

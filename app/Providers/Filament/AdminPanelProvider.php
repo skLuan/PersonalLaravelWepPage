@@ -27,6 +27,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile() // name, email, password (replaces Breeze /profile)
             ->brandName('Luan Erazo · Admin')
             ->colors([
                 'primary' => Color::hex('#DC105F'), // skl-pink

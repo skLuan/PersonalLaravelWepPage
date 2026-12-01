@@ -34,7 +34,7 @@ docker compose exec app php artisan migrate --seed
 
 Open <http://localhost:8080>. Outgoing mail lands in Mailpit at <http://localhost:8026>.
 
-`public/imgs/` isn't tracked in git (`.gitignore` excludes `*.png` and `*.jpg`), so copy those images in by hand. The [development guide](docs/development.md) covers running without Docker, env vars, tests and production builds.
+Blog uploads (`public/blog_images/`) aren't tracked in git; site images are. The [development guide](docs/development.md) covers running without Docker, env vars, tests and production builds.
 
 ## Tech stack
 

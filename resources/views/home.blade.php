@@ -17,7 +17,7 @@
                     href="{{ url('/portfolio') }}">Portfolio</a>
             </li>
         </ul>
-        <div class="mt-auto lg:mt-6 lg:w-8/12 bg-skl-black-90 rounded-sm shadow-sm shadow-skl-grey p-2">
+        <div class="mt-auto lg:mt-6 lg:w-8/12 bg-skl-black-90 text-skl-white rounded-sm shadow-sm shadow-skl-grey p-2">
             <h4>{{ __('messages.home.description') }}</h4>
             <p>{{ __('messages.home.subtitle') }}
             </p>

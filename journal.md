@@ -29,6 +29,52 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-11-30: Images in git, Breeze dashboard/profile removed, site-wide dark-mode toggle
+
+**Branch:** `feat/global-theme-cleanup` (worktree `../PersonalLaravelWepPage-wt/theme`, from `develop/blog` at `eb3d658`) · **Goal:** Luan's answers: (1) put the images in git, (2) delete `/dashboard` and `/profile`, (3) make the colour switch global without breaking anything, using the #16 fix.
+
+### Done
+- **Images (#13)**:
+  - Committed `public/imgs/{Luan_square.png,hero1.jpg,hero1@2x.png}` (3.1 MB) and the two `3d_meshes/*/textures/gltf_embedded_0.png`.
+  - `.gitignore`: dropped the global `*.png`/`*.jpg` rules and added `/public/blog_images/` (14 MB of blog uploads; content, not code).
+  - `deploy.yml`: removed `--exclude='/public/imgs/'`, so a fresh server gets the images. `protect *.png/*.jpg/...` is kept, so server-only images survive `--delete`.
+- **Breeze dashboard/profile**:
+  - Deleted the `/dashboard` and `/profile` routes, `PUT /password`, `ProfileController`, `Auth/PasswordController` and `ProfileUpdateRequest`.
+  - Deleted the views `dashboard`, `profile/*`, `layouts/navigation` and `welcome` (unused), plus `AppLayout` and the components only those used (`dropdown`, `dropdown-link`, `nav-link`, `responsive-nav-link`, `modal`, `danger-button`, `secondary-button`).
+  - Deleted the broken `app/View/Components/darkmode-button.php` (`class darkmode-button` is invalid PHP; it was never loaded).
+  - `RouteServiceProvider::HOME = '/admin'`. Filament `->profile()` gives `/admin/profile` (name, email, password).
+- **Dark mode everywhere**:
+  - `<x-darkmode-button />` rewritten. There's no fixed id now (`data-theme-toggle`, `data-theme-knob`, `role="switch"`, label `messages.a11y.dark_mode`), so it can appear more than once.
+  - It's placed in the desktop navbar (next to the language switcher) and in the mobile menu, and removed from `blog/show`.
+  - `darkMode_button.js`: `initThemeToggles()` keeps every toggle in sync, saves `light`/`dark`, follows OS changes while nothing explicit is saved, listens to `storage` (other tabs / admin), and works with storage blocked. `isDark()` is the same rule as the layout's inline script.
+  - **Bug fixed:** Filament writes `localStorage.theme = "system"`. The layout treated that as light even with the OS in dark mode. It now means "follow the OS".
+- **Light mode readability**:
+  - Screenshots before the change (`../PersonalLaravelWepPage-wt/checks/shots/before-*`) showed dark mode was fine, but light mode had black text on `bg-skl-black-90` boxes: the home intro, portfolio "Interactive Designer / Web Development", the "What I do" cards and the mobile menu ("Social").
+  - Added `text-skl-white` to those boxes and to `card/project`.
+- Tests:
+  - `ui.test.js`: the theme cases are rewritten (rule, sync of 2 toggles, OS following, `"system"`, storage event, blocked storage).
+  - `AccessControlTest`: `/dashboard`, `/profile`, `PUT /password` → 404, and login → `/admin`.
+  - `AdminPanelTest`: `/admin/profile`.
+  - Removed `ProfileTest` and `PasswordUpdateTest`.
+- Docs: `plan.md`, `CLAUDE.md`, `architecture.md`, `development.md`, `README.md`.
+
+### ✅ Works (verified)
+- PHP (worktree code, `luane-app:dev`): `php artisan optimize` OK (compiles every Blade view), `php artisan test` **60 passed**. `route:list`: `admin/profile` exists, `/dashboard` doesn't.
+- `npm test` **31 passed**.
+- Browser (Playwright, worktree served by its own PHP container + Vite), desktop 1280 and mobile 390:
+  - Home, portfolio, blog, a post and privacy in light and dark: **0 page errors**. Light mode text on the dark boxes is readable (screenshots `after-*`).
+  - Clicking the toggle (desktop navbar; on mobile after opening the menu) → `dark` class on, `localStorage.theme = "dark"`, both toggles checked, and the next page (`/es/blog`) loads dark.
+
+### ❌ Broken / not working
+- Nothing found in this branch.
+
+### ❔ Not verified
+- **Not merged into `develop/blog`.** The main checkout has a large **uncommitted accessibility change in progress** from another session: navbar (~290 lines), home, layout, footer, language switcher, `darkmode-button`, `menu_buton.js`, `blog/*`, and `messages.php` with `a11y.*` keys. It overlaps this branch, so merging now would mean touching that uncommitted work. To make the later merge easier, this branch already uses its key `messages.a11y.dark_mode` and `role="switch"`. Expected conflicts: `navbar/main.blade.php` (put the toggle in the new structure), `darkmode-button.blade.php`, `home.blade.php`, `layouts/app.blade.php`, `menu_buton.js` (keep both: their aria/Escape + nothing removed here), `messages.php` (same key both sides).
+- `/login` (Breeze guest layout) has no theme support and no toggle. It's a plain light page, as before.
+- The deploy change (images uploaded) hasn't run on Hostinger. If the server has *different* files with the same names in `public/imgs/`, the repo's copies will replace them.
+
+---
+
 ## 2026-11-30: 3D merge, Alpine fixed on every page (#16), dead code removed, JS tests in CI
 
 **Branch:** `develop/blog` (merge `11609b5`, then fast-forward to `a927ad1` from the short-lived worktree branch `fix/phase0-cleanup`) · **Goal:** merge `feat/3d-cleanup` and continue with the plan.

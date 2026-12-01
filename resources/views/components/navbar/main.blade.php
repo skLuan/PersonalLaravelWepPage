@@ -22,7 +22,7 @@
         </div>
 
         <div id="mobile-menu"
-            class="absolute rounded-sm transition-all translate-x-full right-0 bottom-16 min-h-44 bg-skl-black-90 border border-skl-pink w-10/12 p-4"
+            class="absolute rounded-sm transition-all translate-x-full right-0 bottom-16 min-h-44 bg-skl-black-90 text-skl-white border border-skl-pink w-10/12 p-4"
             id="navbarSupportedContent">
             <!-- Left Side Of Navbar -->
             <ul class="navbar-nav me-auto">
@@ -42,6 +42,9 @@
                 <li class="p-1">
                     <a class="block text-lg no-underline font-bold {{ request()->routeIs('portfolio') ? 'active' : '' }} text-skl-pink hover:text-skl-purple transition-all"
                         href="/portfolio">{{ __('messages.nav.portfolio') }}</a>
+                </li>
+                <li class="p-1 pb-3">
+                    <x-darkmode-button />
                 </li>
                 <!-- Authentication Links -->
                 @guest
@@ -126,6 +129,7 @@
             </li>
         </ul>
         <div class="flex items-center space-x-4 ml-auto">
+            <x-darkmode-button />
             <x-language-switcher />
         </div>
     </div>

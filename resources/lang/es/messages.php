@@ -35,6 +35,7 @@ return [
     'lang.english' => 'English',
     'lang.spanish' => 'Español',
     'lang.switch_to' => 'Cambiar a :language',
+    'a11y.dark_mode' => 'Modo oscuro',
 
     // Common
     'loading' => 'Cargando...',

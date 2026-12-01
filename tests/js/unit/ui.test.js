@@ -17,43 +17,113 @@ describe('importing the global UI modules', () => {
     });
 });
 
-describe('dark-mode toggle', () => {
-    function renderToggle() {
-        document.body.innerHTML = `
+describe('theme', () => {
+    const html = document.documentElement;
+    const dark = () => html.classList.contains('dark');
+
+    // Same markup as <x-darkmode-button />, twice (desktop navbar + mobile menu).
+    function renderToggles(count = 2) {
+        document.body.innerHTML = Array.from({ length: count }, () => `
             <label>
-                <input type="checkbox" id="check-dark-mode">
-                <div><div class="toggler"></div></div>
-            </label>`;
+                <input type="checkbox" data-theme-toggle>
+                <span><span data-theme-knob></span></span>
+            </label>`).join('');
         return {
-            checkBox: document.getElementById('check-dark-mode'),
-            knob: document.querySelector('.toggler'),
+            inputs: [...document.querySelectorAll('[data-theme-toggle]')],
+            knobs: [...document.querySelectorAll('[data-theme-knob]')],
         };
     }
 
-    it('reflects the current theme on load', async () => {
-        const { initDarkModeToggle } = await import('../../../resources/js/darkMode_button.js');
-        document.documentElement.classList.add('dark');
-        const { checkBox, knob } = renderToggle();
+    /** A window stand-in with a controllable prefers-color-scheme. */
+    function fakeWindow(systemDark = false) {
+        const win = new EventTarget();
+        const query = Object.assign(new EventTarget(), { matches: systemDark });
+        win.matchMedia = () => query;
+        win.localStorage = localStorage;
+        return { win, query };
+    }
 
-        expect(initDarkModeToggle()).toBe(true);
-        expect(checkBox.checked).toBe(true);
-        expect(knob.classList.contains('translate-x-8')).toBe(false);
+    it('applies the same rule as the inline script in the layout', async () => {
+        const { isDark } = await import('../../../resources/js/darkMode_button.js');
+        expect(isDark('dark', false)).toBe(true);
+        expect(isDark('light', true)).toBe(false);
+        // Filament's admin writes "system"; missing = never chosen. Both follow the OS.
+        expect(isDark('system', true)).toBe(true);
+        expect(isDark('system', false)).toBe(false);
+        expect(isDark(null, true)).toBe(true);
     });
 
-    it('switches theme, saves it, and moves the knob', async () => {
-        const { initDarkModeToggle } = await import('../../../resources/js/darkMode_button.js');
-        const { checkBox, knob } = renderToggle();
-        initDarkModeToggle();
+    it('shows the current theme on every toggle on load', async () => {
+        const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
+        html.classList.add('dark');
+        const { inputs, knobs } = renderToggles();
 
-        checkBox.click();
-        expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(initThemeToggles(document, fakeWindow().win)).toBe(2);
+        expect(inputs.map((i) => i.checked)).toEqual([true, true]);
+        expect(knobs.map((k) => k.classList.contains('translate-x-8'))).toEqual([false, false]);
+    });
+
+    it('switches the theme from any toggle, saves it, and keeps the others in sync', async () => {
+        const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
+        const { inputs, knobs } = renderToggles();
+        initThemeToggles(document, fakeWindow().win);
+
+        inputs[1].click(); // the mobile one
+        expect(dark()).toBe(true);
         expect(localStorage.theme).toBe('dark');
-        expect(knob.classList.contains('translate-x-8')).toBe(false);
+        expect(inputs[0].checked).toBe(true);
+        expect(knobs.every((k) => !k.classList.contains('translate-x-8'))).toBe(true);
 
-        checkBox.click();
-        expect(document.documentElement.classList.contains('dark')).toBe(false);
+        inputs[0].click();
+        expect(dark()).toBe(false);
         expect(localStorage.theme).toBe('light');
-        expect(knob.classList.contains('translate-x-8')).toBe(true);
+        expect(inputs[1].checked).toBe(false);
+        expect(knobs.every((k) => k.classList.contains('translate-x-8'))).toBe(true);
+    });
+
+    it('follows the OS while there is no explicit choice, but not after one', async () => {
+        const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
+        const { inputs } = renderToggles(1);
+        const { win, query } = fakeWindow(false);
+        localStorage.theme = 'system';
+        initThemeToggles(document, win);
+
+        query.matches = true;
+        query.dispatchEvent(new Event('change'));
+        expect(dark()).toBe(true);
+        expect(inputs[0].checked).toBe(true);
+
+        inputs[0].click(); // explicit "light"
+        query.matches = true;
+        query.dispatchEvent(new Event('change'));
+        expect(dark()).toBe(false);
+    });
+
+    it('picks up a theme changed in another tab or in the admin', async () => {
+        const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
+        const { inputs } = renderToggles(1);
+        const { win } = fakeWindow(false);
+        initThemeToggles(document, win);
+
+        localStorage.theme = 'dark';
+        win.dispatchEvent(Object.assign(new Event('storage'), { key: 'theme' }));
+
+        expect(dark()).toBe(true);
+        expect(inputs[0].checked).toBe(true);
+    });
+
+    it('works with storage blocked', async () => {
+        const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
+        const { inputs } = renderToggles(1);
+        const { win } = fakeWindow(false);
+        win.localStorage = {
+            getItem() { throw new Error('blocked'); },
+            setItem() { throw new Error('blocked'); },
+        };
+        initThemeToggles(document, win);
+
+        expect(() => inputs[0].click()).not.toThrow();
+        expect(dark()).toBe(true);
     });
 });
 

@@ -26,6 +26,26 @@ class AccessControlTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'mallory@example.com']);
     }
 
+    public function test_breeze_dashboard_and_profile_are_gone(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['/dashboard', '/profile'] as $url) {
+            $this->get($url)->assertNotFound();
+            $this->actingAs($user)->get($url)->assertNotFound();
+        }
+        $this->actingAs($user)->put('/password', [])->assertNotFound();
+    }
+
+    public function test_login_sends_users_to_the_admin_panel(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'password'])
+            ->assertRedirect('/admin');
+        $this->get('/login')->assertRedirect('/admin'); // already logged in
+    }
+
     public function test_guests_cannot_create_projects(): void
     {
         // The old CRUD is gone; /projects only redirects to the admin panel.

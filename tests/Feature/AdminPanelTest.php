@@ -24,6 +24,7 @@ class AdminPanelTest extends TestCase
             'projects' => ['/admin/projects'],
             'new project' => ['/admin/projects/create'],
             'skills' => ['/admin/skills'],
+            'profile' => ['/admin/profile'], // replaces Breeze /profile
         ];
     }
 

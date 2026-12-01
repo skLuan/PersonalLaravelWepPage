@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="pt-24 w-full px-4">
-        <x-darkmode-button />
 
         @unless ($post->isPublished())
             <p role="status" class="lg:w-7/12 lg:mx-auto border border-skl-yellow text-skl-yellow p-2 my-4">{{ __('blog.draft_notice') }}</p>

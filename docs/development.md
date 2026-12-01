@@ -85,7 +85,7 @@ php artisan migrate --seed     # creates app + blog tables, seeds 4 skills
 php artisan db:seed --class=LocalAdminSeeder   # admin user for /admin (local only)
 ```
 
-> **Images:** `.gitignore` excludes `*.png`/`*.jpg`, so `public/imgs/` (profile photo, hero) is not in the repo. Copy those files over by hand until this is fixed (see [plan.md](plan.md), Phase 0).
+> **Images:** site images (`public/imgs/`, mesh textures) are in the repo. Blog uploads (`public/blog_images/`) are not: copy them from the server, or import posts with `php artisan blog:import-binshops`, if you want covers locally.
 
 ### Running locally
 
@@ -195,7 +195,7 @@ Until 2026-11 the whole app sat inside `public_html/` behind a redirect `.htacce
 0. Checks the secrets, the layout above (`artisan` in `HOSTINGER_DEPLOY_PATH`, `public_html -> public`, `public/storage` only pointing at `storage/app/public`) and the server's CLI PHP (fails below 8.2, warns if it isn't 8.4).
 1. Installs Composer deps with `--no-dev --optimize-autoloader` (this also publishes Filament's gitignored assets; the job fails if they are missing) and runs `npm ci && npm run build` on the runner (the server does not need Node).
 2. Connects over SSH, runs `php artisan down`.
-3. `rsync --delete` the build to `HOSTINGER_DEPLOY_PATH`. It never deletes top-level entries that are not in the repo (`public_html`, backups, Hostinger files), skips `tests/`, `docker/`, `docs/` and `compose.yml`, **never touches** `.env`, `storage/`, `bootstrap/cache/*.php`, `public/storage`, `public/imgs/`, `public/blog_images/`, any `.htaccess`, `error_log`, `.well-known/`, and never deletes `*.png/*.jpg/*.jpeg/*.webp` on the server (they are gitignored).
+3. `rsync --delete` the build to `HOSTINGER_DEPLOY_PATH`. It never deletes top-level entries that are not in the repo (`public_html`, backups, Hostinger files), skips `tests/`, `docker/`, `docs/` and `compose.yml`, **never touches** `.env`, `storage/`, `bootstrap/cache/*.php`, `public/storage`, `public/blog_images/`, any `.htaccess`, `error_log`, `.well-known/`, and never deletes `*.png/*.jpg/*.jpeg/*.webp` on the server. Site images in `public/imgs/` and `public/3d_meshes/` are in git and are uploaded (an image with the same name on the server is overwritten by the repo's copy).
 4. Deletes `bootstrap/cache/*.php` on the server (a stale package manifest can name providers that were removed, e.g. binshops, and crash artisan), then `migrate --force`, `optimize:clear`, `optimize` (config, events, **routes**, views, blade-icons, Filament), and `ln -s ../storage/app/public public/storage` if missing (Hostinger disables PHP `symlink()`, so `artisan storage:link` fails there).
 5. `php artisan up` (always, even if a step failed), then checks that `/`, `/en/portfolio`, `/en/blog`, `/es/blog` and `/admin/login` return 200 and that `/.env`, `/artisan`, `/composer.json`, `/public/index.php`, `/vendor/…` and `/storage/logs/…` do **not**.
 
@@ -232,7 +232,7 @@ The `docker/etc`, `docker/usr` and `docker/var` files (laravel-fans Apache image
 Production checklist:
 - `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL` set to the real domain.
 - `GOOGLE_TAG_ID` set (read through `config('services.google.tag_id')`, so it survives `config:cache`).
-- `public/imgs/*` and the mesh textures are present on the server (not in git; the deploy leaves them alone).
+- `public/blog_images/` (blog uploads) is present on the server; it is not in git and the deploy leaves it alone. Site images are deployed from git.
 - `storage/` and `bootstrap/cache/` are writable by the web user.
 
 ## Branches

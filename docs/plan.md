@@ -16,11 +16,11 @@ The site has open write endpoints and won't boot in a production container. Fix 
 - [x] **Trim the portfolio resource** (#5): `Route::resource('portfolio', …)->only('index')`. Done 2026-11-25.
 - [x] **Config, not `env()`** (#10, #11): add `services.google.tag_id` and `services.notion.*` to `config/services.php`, switch views and controllers to `config()`, and document the keys in `.env.example`. Done 2026-11-25 on `ci/deploy-hostinger` (merged into `main`, PR #9).
 - [x] **Guard global JS** (#16): `darkMode_button.js` and `menu_buton.js` do nothing when their elements are missing, so `app.js` reaches `Alpine.start()` on every page. The toggle now also shows the current theme on load. Covered by `tests/js/unit/ui.test.js`. Done 2026-11-30.
-- [ ] **Track images** (#13): narrow the `*.png`/`*.jpg` ignore rule so `public/imgs` and the mesh textures get committed (or move them to storage or a CDN).
+- [x] **Track images** (#13): `public/imgs/*` and the mesh textures are in git; the global `*.png`/`*.jpg` ignore is gone, `/public/blog_images/` (uploads) is ignored explicitly, and `deploy.yml` no longer excludes `public/imgs/`. Done 2026-11-30.
 - [x] **CI on `main`** (#15): `tests.yml` now runs on pushes to `main` and `develop/**`, on PRs, and from `deploy.yml`. Done 2026-11-26.
 - [x] **Fix the 2 failing auth tests**: login and registration redirect to `/home` (laravel/ui) instead of `/dashboard` (Breeze), and `/home` isn't a route. Done 2026-11-25: login passes; the registration test was replaced by "registration is closed".
 - [x] **Dependency advisories**: done 2026-11-26 by the Laravel 12 upgrade; `composer` now reports "No security vulnerability advisories found".
-- [ ] **`/dashboard` and `/profile` layout**: `<x-app-layout>` renders the site layout, which has `@yield('content')` but no `$slot`, so the Breeze content probably doesn't show. Either give them their own layout or redirect after login to `/projects` (`RouteServiceProvider::HOME`).
+- [x] **`/dashboard` and `/profile`**: removed (with `PUT /password`, their controllers, views, `AppLayout` and the Breeze components only they used). Login goes to `/admin` (`RouteServiceProvider::HOME`); name, email and password are edited on Filament's `/admin/profile`. Done 2026-11-30.
 - [x] Remove dead pieces: the `/inWork` route and view (#7) and the root `lang/` folder (#12). Done 2026-11-30. `lang/en/*` were unmodified Laravel 10 defaults (older than the framework's own), so they were deleted, not moved. (`layouts/projects.blade.php` #25 was removed 2026-11-26.)
 - [x] **Local Docker environment**: `compose.yml` with app (PHP 8.3), node (Vite), MariaDB 11.4 and Mailpit, the same pattern as thelamb.studio-web. *Done when* `docker compose up -d` serves `http://localhost:8080` and `php artisan test` runs inside the container. Done 2026-11-23; see journal.
 
@@ -42,7 +42,7 @@ Server layout: `~/domains/luane.online` is the Laravel root and `public_html -> 
 **Prerequisites**
 - [x] One auth stack and unique route names (#3, #4). `optimize` runs `route:cache`. Done 2026-11-25, re-checked 2026-11-26 on Laravel 12 (62 routes, no duplicate names).
 - [x] Config, not `env()` (#10). Done 2026-11-25.
-- [ ] Track images (#13). The deploy uploads from a git checkout; rsync protects `public/imgs/` and image files already on the server, but a fresh server would miss them.
+- [x] Track images (#13). Done 2026-11-30: site images are in git and uploaded by the deploy; server-only image files stay protected from `--delete`.
 
 **Workflows**
 - [x] `deploy.yml`: push to `main` + `workflow_dispatch` → production, layout check, rsync, migrate, smoke test and "nothing outside `public/` is reachable" check. Done 2026-11-25 (PR #9).
@@ -101,7 +101,7 @@ Design and reasoning: [design-blog-filament-seo.md](design-blog-filament-seo.md)
 - [ ] **Translate the remaining UI**: project CRUD views (currently hard-coded Spanish), blog chrome and privacy policy.
 - [ ] **Real social links** (#24): replace the placeholders in the navbar and footer JSON-LD with config values.
 - [ ] **Per-page `<title>` and meta** (#23): the layout should use `$title`, plus meta descriptions, Open Graph, `hreflang` alternates and a sitemap.
-- [ ] **Dark-mode toggle in the main navbar**: today it is only on single blog posts.
+- [x] **Dark-mode toggle in the main navbar**: in the desktop navbar and the mobile menu on every page (removed from single posts). All toggles stay in sync, the choice is shared with the Filament admin (`localStorage.theme`, "system" = follow the OS) and with other tabs. Light mode fixed where text was black on the dark boxes (home intro, portfolio hero titles, "What I do" and project cards, mobile menu). Done 2026-11-30.
 - [ ] **Admin entry point**: give the project CRUD and `/blog_admin` a proper login and admin menu, once Phase 0 auth is done.
 
 ## Phase 2: 3D scene

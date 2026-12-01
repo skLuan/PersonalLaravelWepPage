@@ -37,8 +37,7 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 | `/admin/*` | Filament | Login at `/admin/login`. `User::canAccessPanel()` = `is_admin`. Resources: posts, categories, projects (route key `slug`), skills. |
 | `/privacy-policy`, `/{locale}/privacy-policy` | closure | Plus redirects from `/privacy`, `/pp`, `/policy`, and several typo URLs. |
 | `/locale/{locale}` | closure | Saves the locale in the session and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
-| `/dashboard`, `/profile` | Breeze | Auth only. |
-| `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. |
+| `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. After login → `/admin`. There is no Breeze `/dashboard` or `/profile` (removed 2026-11-30); the account page is Filament's `/admin/profile`. |
 | `/api/user` | Sanctum | Laravel default. |
 
 ## Data model
@@ -94,7 +93,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 | `resources/css/app.css` | Tailwind layers and global typography. (`resources/sass/` is legacy and is no longer a Vite input.) |
 | `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` fonts, `darkMode: 'class'`. |
 
-**Dark mode:** an inline `<head>` script applies `localStorage.theme`, falling back to `prefers-color-scheme`. The toggle component `<x-darkmode-button />` is currently used only on single blog posts.
+**Dark mode:** an inline `<head>` script applies `localStorage.theme` before paint: `"dark"`, `"light"`, or anything else (`"system"`, missing) = `prefers-color-scheme`. The key is shared with the Filament admin, which writes the same values. `<x-darkmode-button />` sits in the desktop navbar and in the mobile menu on every page. `darkMode_button.js` keeps every toggle in sync, saves the choice, follows OS changes while no explicit choice is saved, and picks up changes from other tabs (`storage` event).
 
 **Analytics:** the layout loads Google Analytics (`GOOGLE_TAG_ID`) and Microsoft Clarity (project ID hard-coded). The privacy policy page and the footer text describe both.
 
