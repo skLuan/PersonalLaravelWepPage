@@ -11,7 +11,8 @@ Laravel (web middleware) ──► SetLocale (URL prefix → session → Accept-
   ├── PortfolioController@index ──► Project::with('skills') ──► MySQL
   ├── BlogController / BlogFeedController (/{locale}/blog/*) ──► Post, Category ──► MariaDB
   ├── Filament panel /admin (Livewire) ──► Post, Category, Project, Skill
-  └── closures (home, privacy-policy)
+  ├── HomeController (home) ──► latest 3 published Posts of the locale
+  └── closure (privacy-policy)
   │
   ▼
 Blade: layouts/app ─ navbar ─ @yield('content') ─ footer
@@ -27,7 +28,7 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 
 | URL | Handler | Notes |
 |---|---|---|
-| `/` (`home.fallback`), `/{locale}` (`home`) | closure → `home` view | `locale` ∈ `config('app.available_locales')` = `en`, `es`. |
+| `/` (`home.fallback`), `/{locale}` (`home`) | `HomeController` → `home` view (latest 3 published posts of the locale) | `locale` ∈ `config('app.available_locales')` = `en`, `es`. |
 | `/home`, `/{locale}/home` | redirect | To `/` and `/{locale}`. |
 | `/portfolio`, `/{locale}/portfolio` | `PortfolioController@index` | Lists projects with skills. `resource(...)->only('index')`. |
 | `/projects/*`, `/blog_admin/*` | redirects | 301 to `/admin/projects` and `/admin/posts` (the old CRUDs are gone). |
@@ -91,8 +92,10 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 |---|---|
 | `resources/js/app.js` | Loaded on every page: iconify-icon, Alpine, `menu_buton.js` (mobile menu and back-to-top), `darkMode_button.js`. |
 | `resources/js/3dMain.js` | Separate Vite entry (~2 kB). Finds `#scene-container`, waits for the browser to be idle, then loads three.js/yuka with a dynamic `import()`. It creates one `World`, loads the level named by `data-level` on the container (or by the URL: `/blog` → blog, otherwise portfolio) and starts it. Exports `ready`, a promise that resolves to the World. |
-| `resources/css/app.css` | Tailwind layers and global typography. (`resources/sass/` is legacy and is no longer a Vite input.) |
-| `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` fonts, `darkMode: 'class'`. |
+| `resources/css/app.css` | Tailwind layers and global typography, plus the reading components (`skl-paper`, `skl-prose`, `skl-progress`, …, see below). (`resources/sass/` is legacy and is no longer a Vite input.) |
+| `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` / `skl-reading` (Literata) fonts, `darkMode: 'class'`. |
+
+**Reading pages (home, blog index, category, search, post).** Two voices: Chakra Petch (`font-skl-titles`) for titles, meta and UI, and Literata (`font-skl-reading`) for the words, as on Medium. The pages set `@section('body_class', 'skl-paper')` (white, or `skl-grey` navy in dark mode) and `@section('full_bleed', true)`, which removes `<main>`'s centred max-width and padding so each page lays out its own column (720–760 px for reading). On the blog index, category and search pages the squid canvas shows in the header band, and an opaque `skl-paper` sheet with the posts scrolls over it. Post rows are `blog/partials/post-card` (`$lead` for the first post on page 1, `$compact` on home). The post body uses `.skl-prose`. `.skl-progress` is a reading progress bar driven by a CSS scroll timeline on `.skl-article`, with no JS; browsers without `animation-timeline` don't show it. `.skl-plain` / `.skl-link` undo the global `a`/`p` base styles (text-xl, p-2, pink, Nunito). `Post::readingMinutes()` assumes 230 words per minute.
 
 **Dark mode:** an inline `<head>` script applies `localStorage.theme` before paint: `"dark"`, `"light"`, or anything else (`"system"`, missing) = `prefers-color-scheme`. The key is shared with the Filament admin, which writes the same values. `<x-darkmode-button />` sits in the desktop navbar and in the mobile header on every page. `darkMode_button.js` keeps every toggle in sync, saves the choice, follows OS changes while no explicit choice is saved, and picks up changes from other tabs (`storage` event).
 

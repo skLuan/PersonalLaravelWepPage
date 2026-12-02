@@ -1,4 +1,4 @@
-<footer class="bg-skl-grey text-skl-white flex flex-col items-center border-t-2 border-skl-grey z-50 relative pb-12">
+<footer class="bg-skl-grey text-skl-white flex flex-col items-center border-t border-skl-white/15 z-50 relative pb-12">
     <nav aria-label="{{ __('messages.a11y.footer_nav') }}" class="self-start w-full mx-auto max-w-10/12">
         <ul class="flex flex-row flex-wrap items-center justify-center w-full border-b-2 border-skl-black p-4">
             <li class="p-1 mx-2">

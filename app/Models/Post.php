@@ -67,6 +67,14 @@ class Post extends Model
         return $this->cover_image ? Storage::disk('blog')->url($this->cover_image) : null;
     }
 
+    /** Minutes to read the body, at about 230 words per minute (at least 1). */
+    public function readingMinutes(): int
+    {
+        $words = str_word_count(strip_tags((string) $this->body), 0, 'áéíóúüñÁÉÍÓÚÜÑ');
+
+        return max(1, (int) ceil($words / 230));
+    }
+
     /** Plain-text summary: the excerpt, or the start of the body. */
     public function summary(int $limit = 200): string
     {

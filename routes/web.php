@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BlogFeedController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PortfolioController;
 use App\Models\Category;
 use App\Models\Post;
@@ -44,9 +45,7 @@ Route::prefix('{locale}')
     ->where(['locale' => implode('|', $availableLocales)])
     ->middleware(['setlocale'])
     ->group(function () {
-        Route::get('/', function () {
-            return view('home');
-        })->name('home');
+        Route::get('/', HomeController::class)->name('home');
 
         Route::get('/home', fn () => redirect()->route('home'));
 
@@ -68,9 +67,7 @@ Route::prefix('{locale}')
     });
 
 Route::middleware(['setlocale'])->group(function () {
-    Route::get('/', function () {
-        return view('home');
-    })->name('home.fallback');
+    Route::get('/', HomeController::class)->name('home.fallback');
 
     Route::redirect('/home', '/');
 

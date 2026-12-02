@@ -9,6 +9,7 @@ return [
     'published' => 'Published',
     'updated' => 'Updated',
     'by' => 'By',
+    'read_time' => ':minutes min read',
     'categories' => 'Categories',
     'category' => 'Category',
     'all_posts' => 'All',

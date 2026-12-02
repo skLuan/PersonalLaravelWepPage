@@ -14,6 +14,10 @@ return [
     'home.last_name' => 'Erazo',
     'home.description' => 'Mi espacio en la web de máquinas interconectadas, y a veces, humanos',
     'home.subtitle' => 'Los hobbies a veces se mezclan con la pasión, con el trabajo. La creatividad es la tendencia de hacer las cosas uno mismo, usando una guía con diferentes materiales. Aquí estoy, experimentando con mi capacidad humana',
+    'home.latest_posts' => 'Lo último del blog',
+    'home.all_posts' => 'Todas las publicaciones',
+    'home.portfolio_line' => 'Diseño interactivo y desarrollo web: los proyectos que he construido.',
+    'home.portfolio_link' => 'Ver el portafolio',
 
     // Footer
     'footer.follow_me' => 'Sígueme en',

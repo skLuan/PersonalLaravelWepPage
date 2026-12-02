@@ -14,6 +14,10 @@ return [
     'home.last_name' => 'Erazo',
     'home.description' => 'My space in the web of interconnected machines, and sometimes, humans',
     'home.subtitle' => 'Hobbies sometimes blends with passion, with work. Creativity is the tendency of try to do it yourself, using a guide with different materials. Here I am, experimenting with my human capacity',
+    'home.latest_posts' => 'Latest from the blog',
+    'home.all_posts' => 'All posts',
+    'home.portfolio_line' => 'Interactive design and web development: the projects I have built.',
+    'home.portfolio_link' => 'See the portfolio',
 
     // Footer
     'footer.follow_me' => 'Follow me on',

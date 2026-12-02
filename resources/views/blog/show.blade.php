@@ -1,15 +1,18 @@
 @extends('layouts.app', ['title' => $post->seo?->title ?: $post->title])
+@section('body_class', 'skl-paper')
+@section('full_bleed', true)
 
 @section('content')
-    <div class="pt-24 w-full px-4">
+    @php($primaryCategory = $post->categories->first())
+    <article class="skl-article mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-8 lg:pt-16">
+        <div class="skl-progress" aria-hidden="true"></div>
 
         @unless ($post->isPublished())
-            <p role="status" class="lg:w-7/12 lg:mx-auto border border-skl-yellow text-skl-yellow p-2 my-4">{{ __('blog.draft_notice') }}</p>
+            <p role="status" class="mb-8 rounded-sm border border-skl-pink p-3 font-skl-titles text-base tracking-normal text-skl-pink dark:border-skl-yellow dark:text-skl-yellow">{{ __('blog.draft_notice') }}</p>
         @endunless
 
-        @php($primaryCategory = $post->categories->first())
         @include('blog.partials.breadcrumb', [
-            'class' => 'lg:w-7/12 lg:mx-auto text-sm mt-8',
+            'class' => 'mb-8',
             'items' => array_values(array_filter([
                 ['label' => __('blog.title'), 'url' => route('blog.index')],
                 $primaryCategory ? ['label' => $primaryCategory->name, 'url' => $primaryCategory->url()] : null,
@@ -17,54 +20,57 @@
             ])),
         ])
 
-        <article class="lg:w-7/12 lg:mx-auto">
-            <header class="blog_post_header relative mb-12">
-                <h1 class="blog_title lg:mt-16 text-shadow-md dark:bg-skl-black-50 w-full">{{ $post->title }}</h1>
-                <div class="flex flex-col lg:flex-row items-center">
-                    @if ($post->subtitle)
-                        <p class="blog_subtitle text-xl font-skl-titles text-shadow-md dark:bg-skl-black-50 w-full mb-12 lg:mb-0">{{ $post->subtitle }}</p>
-                    @endif
-                    @if ($post->coverUrl())
-                        <figure class="overflow-hidden md:h-80 lg:h-auto lg:ml-auto relative rounded-sm -z-10 lg:w-7/12 right-0 bg-gray-200">
-                            <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" class="w-full md:-translate-y-1/2 lg:translate-y-0">
-                        </figure>
-                    @endif
-                </div>
-                <p class="text-sm opacity-75 mt-4">
-                    {{ __('blog.published') }}
+        <header>
+            <h1 class="p-0 font-skl-titles text-[2.125rem] font-bold leading-[1.08] tracking-[-0.015em] lg:text-[2.875rem]">{{ $post->title }}</h1>
+            @if ($post->subtitle)
+                <p class="mt-4 p-0 font-skl-reading text-xl leading-snug tracking-normal skl-muted lg:text-[1.4375rem]">{{ $post->subtitle }}</p>
+            @endif
+            <div class="mt-8 flex flex-wrap items-baseline gap-x-5 gap-y-1 border-y skl-rule py-4 font-skl-titles text-sm tracking-normal">
+                <span class="font-semibold">{{ $post->author?->name ?? config('app.name') }}</span>
+                <span class="skl-muted">{{ __('blog.read_time', ['minutes' => $post->readingMinutes()]) }}</span>
+                <span class="skl-muted">
+                    <span class="sr-only">{{ __('blog.published') }}</span>
                     <time datetime="{{ $post->published_at?->toAtomString() }}">{{ $post->published_at?->translatedFormat('j F Y') }}</time>
-                    @if ($post->author)
-                        · {{ __('blog.by') }} {{ $post->author->name }}
-                    @endif
-                </p>
-            </header>
-
-            {{-- Body is HTML written in the admin editor (trusted, admin-only). --}}
-            <div class="blog_body_content">
-                {!! $post->body !!}
+                </span>
             </div>
+        </header>
 
-            <footer class="border-t border-skl-purple p-2 mt-8">
-                @if ($post->categories->isNotEmpty())
-                    <p>{{ __('blog.categories') }}:
+        @if ($post->coverUrl())
+            <figure class="mt-10 lg:-mx-16">
+                <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" class="w-full rounded-sm">
+            </figure>
+        @endif
+
+        {{-- Body is HTML written in the admin editor (trusted, admin-only). --}}
+        <div class="skl-prose mt-10">
+            {!! $post->body !!}
+        </div>
+
+        <footer class="mt-16 space-y-6 border-t skl-rule pt-8">
+            @if ($post->categories->isNotEmpty())
+                <div>
+                    <h2 class="sr-only">{{ __('blog.categories') }}</h2>
+                    <ul class="flex flex-wrap gap-2 p-0">
                         @foreach ($post->categories as $category)
-                            <a href="{{ $category->url() }}" class="text-skl-yellow">{{ $category->name }}</a>@if (! $loop->last), @endif
+                            <li><a href="{{ $category->url() }}" class="skl-chip">{{ $category->name }}</a></li>
                         @endforeach
-                    </p>
-                @endif
-                @if ($translations->isNotEmpty())
-                    <p>{{ __('blog.also_in') }}:
-                        @foreach ($translations as $translation)
-                            <a href="{{ $translation->url() }}" hreflang="{{ $translation->locale }}" lang="{{ $translation->locale }}" class="text-skl-yellow">{{ $translation->title }}</a>
-                            ({{ __('blog.locale.' . $translation->locale) }})@if (! $loop->last), @endif
-                        @endforeach
-                    </p>
-                @endif
+                    </ul>
+                </div>
+            @endif
+            @if ($translations->isNotEmpty())
+                <p class="p-0 font-skl-reading text-base tracking-normal skl-muted">{{ __('blog.also_in') }}:
+                    @foreach ($translations as $translation)
+                        <a href="{{ $translation->url() }}" hreflang="{{ $translation->locale }}" lang="{{ $translation->locale }}" class="skl-link">{{ $translation->title }}</a>
+                        ({{ __('blog.locale.' . $translation->locale) }})@if (! $loop->last), @endif
+                    @endforeach
+                </p>
+            @endif
+            <p class="flex flex-wrap gap-x-6 gap-y-2 p-0 font-skl-titles text-base tracking-normal">
+                <a href="{{ route('blog.index') }}" class="skl-link">{{ __('blog.back') }}</a>
                 @if (auth()->user()?->is_admin)
-                    <p><a href="{{ route('filament.admin.resources.posts.edit', $post) }}" class="text-skl-pink">{{ __('blog.edit') }}</a></p>
+                    <a href="{{ route('filament.admin.resources.posts.edit', $post) }}" class="skl-link">{{ __('blog.edit') }}</a>
                 @endif
-                <p><a href="{{ route('blog.index') }}" class="text-skl-yellow">{{ __('blog.back') }}</a></p>
-            </footer>
-        </article>
-    </div>
+            </p>
+        </footer>
+    </article>
 @endsection

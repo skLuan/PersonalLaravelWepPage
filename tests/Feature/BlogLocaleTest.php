@@ -41,7 +41,7 @@ class BlogLocaleTest extends TestCase
         $html = $this->get('/en/blog')->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, '<h1'));
-        $this->assertStringContainsString('<h2 class="bg-skl-black-50 w-fit text-2xl">', $html);
+        $this->assertMatchesRegularExpression('#<h2\b[^>]*>\s*<a href="[^"]*/en/blog/hello-squids"#', $html);
     }
 
     public function test_unprefixed_blog_urls_redirect_to_a_locale(): void

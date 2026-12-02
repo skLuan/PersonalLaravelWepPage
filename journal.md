@@ -29,6 +29,45 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-01: Reading redesign of home, blog and post (Medium as the reference)
+
+**Branch:** `develop/blog` (main checkout, not committed) · **Goal:** Luan's brief: rework home, blog and blog post. Medium is the reading app Luan uses most.
+
+### Done
+- **Concept:** two voices. Chakra Petch (machine) for titles, meta and UI; **Literata** (human, a serif built for e-reading) for prose. The reading happens on an opaque `skl-paper` sheet: white, or `skl-grey` navy in dark mode. On the blog index, category and search pages, the squid canvas shows only in the header band and the sheet scrolls over it. Posts have no canvas.
+- **Layout hooks:** `@section('body_class')` and `@section('full_bleed')` in `layouts/app`. Literata is added to the Google Fonts link, and there is a new `font-skl-reading` token.
+- **Home:** `HomeController` (replaces the closure for both `home` and `home.fallback`). Big name, lede in Literata, then the latest 3 posts of the locale and a portfolio block.
+- **Blog index/category/search:** Medium-style rows (title, dek, date, reading time, categories, thumbnail on the right). The first post on page 1 gets a wide cover. New search form styling.
+- **Post:** 720 px column, byline row (author or `app.name`, reading time, date), cover breaks out 64 px each side on desktop, `.skl-prose` body (20 px / 1.8 on desktop, 18 px on mobile), category chips. Reading progress bar via a CSS scroll timeline (`.skl-progress`), no JS.
+- `Post::readingMinutes()` (230 wpm). New strings `home.latest_posts|all_posts|portfolio_line|portfolio_link` and `blog.read_time` in en and es. New Spanish pagination strings (`resources/lang/es/pagination.php`, `es.json`): `/es/blog` used to say "Showing … Previous/Next".
+- Footer: the top border is now `skl-white/15`; it was invisible against the navy dark sheet.
+- Tests: new `HomePageTest` (4 tests). `BlogLocaleTest`'s h2 check now matches structure instead of an exact class list.
+- Docs: `architecture.md` (Reading pages, routes), `plan.md` (progress bar and redesign ticked, Firefox and home-copy items), CLAUDE.md conventions.
+
+### ✅ Works (verified)
+- `php artisan test` **69 passed**. `npm test` (with its config) **42 passed**. `npm run build` OK. `artisan optimize` + `optimize:clear` OK.
+- Playwright screenshots (1.49.1 image, on the compose network) of `/es`, `/en`, `/es/blog`, a category, search and two posts, at 1366×860 and 390×844, light and dark. **No page errors**, and `scrollWidth == clientWidth` on every one. Squids render in the blog header band in both themes.
+- Progress bar: `scaleX` is 0 / 0.25 / 0.51 / 0.77 / 1 at 0 / 25 / 50 / 75 / 100 % scroll (Chromium).
+- `/es/blog` now shows "Mostrando", "Anterior" and "Siguiente".
+
+### ❌ Broken / not working
+- Nothing found in what was checked.
+- Port 8080 was taken by another project (`petslodge-app`), so the app ran on **8081** via a scratch compose override (`ports: !override`). The repo's `compose.yml` is unchanged. `docker compose up -d` will fail the same way while petslodge runs.
+- `docker compose run --rm node npm run build` deleted `public/hot`, so the app quietly served the stale `public/build` assets until `docker compose restart node`. That made one round of screenshots misleading. Restart `node` after any build.
+
+### ❔ Not verified
+- Firefox and Safari: the progress bar needs `animation-timeline` (Firefox hides it). Literata rendering on those browsers.
+- `npm run test:memory` was not run (no JS or 3D changes).
+- Contrast was estimated, not measured with a tool: `skl-muted` (65–70 % opacity) and pink/yellow links on both sheets.
+- The squids sometimes swim behind the blog tagline on mobile. The text stays on top (z-10) but gets busy for a moment.
+- Keyboard focus was not walked through. The rows use a stretched link (`after:inset-0`) with the category links raised above it.
+
+### Next
+- Luan reviews the look; commit on `develop/blog`.
+- Possible: a JS fallback for the progress bar in Firefox; fix the English home subtitle grammar if Luan wants.
+
+---
+
 ## 2026-12-01: Dev database wiped by a test run; restored and guarded
 
 **Branch:** `develop/blog` (main checkout) · **Goal:** Luan couldn't log in to `/admin` and `/es/blog` said "Todavía no hay publicaciones".

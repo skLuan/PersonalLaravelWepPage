@@ -1,46 +1,53 @@
 @extends('layouts.app', ['title' => $category ? $category->name . ' · ' . __('blog.title') : __('blog.title')])
+@section('body_class', 'skl-paper')
+@section('full_bleed', true)
 
 @section('content')
     <x-three-canvas />
-    <div class="relative z-10 px-4 lg:px-16">
-        <header class="mb-12 lg:min-h-[40dvh] mt-36">
-            @if ($category)
-                @include('blog.partials.breadcrumb', ['items' => [
-                    ['label' => __('blog.title'), 'url' => route('blog.index')],
-                    ['label' => $category->name],
-                ]])
-                <h1 class="text-skl-white-true rounded-sm bg-skl-purple px-6 py-6 my-12 shadow-xl w-fit shadow-skl-purple">{{ $category->name }}</h1>
-                @if ($category->description)
-                    <p class="bg-skl-black-50 inline-block">{{ $category->description }}</p>
-                @endif
-            @else
-                <h1 class="text-skl-white-true rounded-sm bg-skl-purple px-6 py-6 my-12 shadow-xl w-fit shadow-skl-purple">{{ __('blog.title') }}</h1>
-                <div class="px-2 shadow-xl shadow-skl-grey rounded-sm lg:w-1/2">
-                    <p class="bg-skl-black-50 inline text-xl font-skl-titles">{{ __('blog.tagline') }}</p>
-                    <p class="bg-skl-black-50 inline-block">{{ __('blog.intro') }}</p>
-                </div>
+
+    {{-- The squid sea shows through this band; the sheet below scrolls over it. --}}
+    <header class="relative z-10 mx-auto flex min-h-[42dvh] max-w-[760px] flex-col justify-end px-5 pb-10 pt-16 sm:px-8 lg:min-h-[48dvh]">
+        @if ($category)
+            @include('blog.partials.breadcrumb', ['class' => 'mb-4', 'items' => [
+                ['label' => __('blog.title'), 'url' => route('blog.index')],
+                ['label' => $category->name],
+            ]])
+            <h1 class="p-0 font-skl-titles text-[clamp(2.75rem,9vw,5.5rem)] font-bold leading-[0.95] tracking-[-0.02em]">{{ $category->name }}</h1>
+            @if ($category->description)
+                <p class="mt-5 max-w-[46ch] p-0 font-skl-reading text-xl italic leading-snug tracking-normal">{{ $category->description }}</p>
             @endif
+        @else
+            <h1 class="p-0 font-skl-titles text-[clamp(4rem,16vw,8.5rem)] font-bold leading-[0.85] tracking-[-0.03em]">{{ __('blog.title') }}</h1>
+            <p class="mt-6 max-w-[34ch] p-0 font-skl-reading text-2xl italic leading-snug tracking-normal lg:text-[1.75rem]">{{ __('blog.tagline') }}</p>
+            <p class="mt-2 max-w-[46ch] p-0 font-skl-reading text-lg leading-relaxed tracking-normal skl-muted">{{ __('blog.intro') }}</p>
+        @endif
+    </header>
 
-        </header>
-
-        <section class="mx-auto lg:max-w-[80%]" aria-label="{{ __('blog.title') }}">
+    <div class="skl-paper relative z-10 border-t skl-rule">
+        <section class="mx-auto max-w-[760px] px-5 pb-24 pt-4 sm:px-8" aria-label="{{ $category ? $category->name : __('blog.title') }}">
             @if ($posts->isEmpty())
-                <p>{{ __('blog.empty') }}</p>
+                <p class="py-10 p-0 font-skl-reading text-lg skl-muted">{{ __('blog.empty') }}</p>
             @else
-                <ol class="flex flex-col list-none p-0">
+                <ol class="list-none p-0">
                     @foreach ($posts as $post)
-                        <li>@include('blog.partials.post-card', ['headingLevel' => 2])</li>
+                        <li>@include('blog.partials.post-card', [
+                            'headingLevel' => 2,
+                            'lead' => $loop->first && ! $category && $posts->onFirstPage(),
+                        ])</li>
                     @endforeach
                 </ol>
             @endif
 
             @if ($posts->hasPages())
-                <nav aria-label="{{ __('blog.pagination') }}" class="my-8">
+                <nav aria-label="{{ __('blog.pagination') }}" class="mt-10">
                     {{ $posts->links() }}
                 </nav>
             @endif
 
-            <p class="text-sm my-6"><a href="{{ route('blog.feed') }}" class="text-skl-yellow">{{ __('blog.feed.link') }}</a></p>
+            <p class="mt-10 flex items-center gap-2 p-0 font-skl-titles text-sm tracking-normal skl-muted">
+                <iconify-icon icon="tabler:rss" width="18" height="18" aria-hidden="true"></iconify-icon>
+                <a href="{{ route('blog.feed') }}" class="skl-plain underline underline-offset-4 hover:text-skl-pink dark:hover:text-skl-yellow">{{ __('blog.feed.link') }}</a>
+            </p>
         </section>
     </div>
 @endsection

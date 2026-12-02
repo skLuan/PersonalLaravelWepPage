@@ -85,7 +85,10 @@ Design and reasoning: [design-blog-filament-seo.md](design-blog-filament-seo.md)
 - [ ] **E. Admin SEO tool**: audit page, SEO settings, redirects resource.
 - [ ] **F. (optional)** "Ask my site" chatbot over posts and projects.
 - [ ] Responsive images for covers (`srcset`; binshops' medium/thumbnail files are not imported, only the large one).
-- [ ] Reading progress bar: it never worked (the layout never loaded `binshops-blog.js`) and was dropped. Rebuild it in `app.js` if wanted.
+- [x] Reading progress bar: rebuilt as `.skl-progress` (CSS scroll timeline, no JS) on the post page (2026-12-01).
+- [x] **Reading redesign** (Medium-style) of home, blog index/category/search and post: Literata for prose, a `skl-paper` sheet, reading time, home lists the latest 3 posts (2026-12-01).
+- [ ] Reading progress in Firefox: it has no `animation-timeline` without a flag, so the bar is hidden there. Add a small JS fallback in `app.js` if wanted.
+- [ ] Home copy: `messages.home.subtitle` (en) has grammar slips ("Hobbies sometimes blends", "tendency of try"). It's Luan's wording, so it was not changed.
 - [ ] Projects: `image_path` is still a URL; add uploads to the `blog`-style public disk.
 
 ## Phase 1: Finish what's started

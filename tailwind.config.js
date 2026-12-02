@@ -16,7 +16,9 @@ export default {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
                 'skl-nunito': ['"Nunito Sans"', 'serif'],
-                'skl-titles': ['"Chakra Petch"', 'serif']
+                'skl-titles': ['"Chakra Petch"', 'serif'],
+                // Long-form reading (blog posts, summaries, the home intro).
+                'skl-reading': ['Literata', 'Georgia', 'serif']
             },
             colors: {
                 'skl-black': {

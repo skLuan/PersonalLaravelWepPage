@@ -1,30 +1,43 @@
-{{-- One post in a list. $headingLevel: 2 on the index (the page h1 is "Blog"). --}}
-@php($tag = 'h' . ($headingLevel ?? 2))
-<article class="px-2 lg:my-12 bg-skl-black-50">
-    <div class="border-l border-skl-grey rounded-sm shadow-lg shadow-skl-grey">
-        <div class="flex flex-col-reverse lg:flex-row justify-between items-center lg:mr-6">
-            <header class="text-left lg:px-6 w-full">
-                <{{ $tag }} class="bg-skl-black-50 w-fit text-2xl">
-                    <a href="{{ $post->url() }}" class="no-underline hover:underline text-white hover:text-skl-pink">{{ $post->title }}</a>
-                </{{ $tag }}>
-                @if ($post->subtitle)
-                    <p class="font-skl-nunito pl-4 leading-6 lg:w-11/12 pt-4 text-white bg-skl-black-50 w-fit">{{ $post->subtitle }}</p>
-                @endif
-            </header>
-            @if ($post->coverUrl())
-                <figure class="block p-0 lg:w-1/4 w-full overflow-hidden rounded-sm h-28 flex justify-center items-center bg-gray-300">
-                    <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" loading="lazy" class="w-full h-full object-cover">
-                </figure>
+{{-- One post in a list, Medium-style row: title, dek, meta, thumbnail on the right.
+     $headingLevel: 2 on the index (the page h1 is "Blog"), 3 on home.
+     $lead: the first post on the blog's first page, with a wide cover on top.
+     $compact: no thumbnail and a shorter dek (home). --}}
+@php
+    $tag = 'h' . ($headingLevel ?? 2);
+    $lead = $lead ?? false;
+    $compact = $compact ?? false;
+    $dek = $post->subtitle ?: $post->summary(220);
+@endphp
+<article class="relative py-7 lg:py-8 border-b skl-rule">
+    @if ($lead && $post->coverUrl())
+        <figure class="mb-6 aspect-[16/9] overflow-hidden rounded-sm bg-skl-black/5 dark:bg-skl-white/5">
+            <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" class="h-full w-full object-cover">
+        </figure>
+    @endif
+
+    <div class="flex items-start gap-5 sm:gap-8">
+        <div class="min-w-0 flex-1">
+            <{{ $tag }} class="p-0 font-skl-titles font-bold not-italic leading-tight tracking-tight {{ $lead ? 'text-[1.75rem] lg:text-[2.25rem]' : ($compact ? 'text-xl' : 'text-xl lg:text-2xl') }}">
+                {{-- The link covers the whole row; the category links sit above it. --}}
+                <a href="{{ $post->url() }}" class="skl-plain hover:text-skl-pink dark:hover:text-skl-yellow after:absolute after:inset-0 after:content-['']">{{ $post->title }}</a>
+            </{{ $tag }}>
+            @if ($dek)
+                <p class="mt-2 p-0 font-skl-reading tracking-normal skl-muted {{ $lead ? 'text-lg lg:text-xl leading-relaxed line-clamp-3' : 'text-base lg:text-[1.0625rem] leading-relaxed ' . ($compact ? 'line-clamp-2' : 'line-clamp-3') }}">{{ $dek }}</p>
             @endif
-        </div>
-        <div class="p-3 pt-0 flex flex-col h-full mb-10">
-            <p class="text-skl-white w-fit bg-skl-black-90 lg:w-3/4">{{ $post->summary() }}</p>
-            <p class="text-sm opacity-75">
-                <time datetime="{{ $post->published_at?->toAtomString() }}">{{ $post->published_at?->translatedFormat('j F Y') }}</time>
-                @foreach ($post->categories as $category)
-                    · <a href="{{ $category->url() }}" class="text-skl-yellow">{{ $category->name }}</a>
-                @endforeach
+            <p class="mt-4 p-0 flex flex-wrap items-center gap-x-4 gap-y-1 font-skl-titles text-sm tracking-normal leading-normal skl-muted">
+                <time datetime="{{ $post->published_at?->toAtomString() }}">{{ $post->published_at?->translatedFormat('j M Y') }}</time>
+                <span>{{ __('blog.read_time', ['minutes' => $post->readingMinutes()]) }}</span>
+                @unless ($compact)
+                    @foreach ($post->categories as $category)
+                        <a href="{{ $category->url() }}" class="skl-plain relative z-10 text-skl-purple underline-offset-4 hover:underline dark:text-skl-yellow">{{ $category->name }}</a>
+                    @endforeach
+                @endunless
             </p>
         </div>
+        @if (! $lead && ! $compact && $post->coverUrl())
+            <figure class="mt-1 h-20 w-20 shrink-0 overflow-hidden rounded-sm bg-skl-black/5 sm:h-28 sm:w-40 dark:bg-skl-white/5">
+                <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" loading="lazy" class="h-full w-full object-cover">
+            </figure>
+        @endif
     </div>
 </article>
