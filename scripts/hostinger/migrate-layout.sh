@@ -25,7 +25,12 @@ cd "$HOME"   # public_html is removed later; do not run from inside it
 
 say "Checks"
 [ -d "$DOMAIN_DIR" ] || fail "$DOMAIN_DIR does not exist (set DOMAIN_DIR=...)"
-[ -L "$OLD" ] && fail "public_html is already a symlink -> $(readlink "$OLD"). Nothing to do."
+if [ -L "$OLD" ]; then
+  # Already migrated: idempotent success, so automated runs don't fail.
+  [ "$(readlink "$OLD")" = "public" ] || fail "public_html is a symlink to an unexpected target: $(readlink "$OLD")"
+  echo "OK: public_html already points to public. Nothing to do."
+  exit 0
+fi
 [ -f "$OLD/artisan" ] || fail "$OLD/artisan not found: the app is not in public_html"
 [ -f "$OLD/public/index.php" ] || fail "$OLD/public/index.php not found"
 "$PHP_BIN" -v | head -1
