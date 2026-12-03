@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Page;
 use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -88,5 +89,24 @@ class SeoTest extends TestCase
         $this->assertStringContainsString('Custom cat description', $html);
         $this->assertStringContainsString('content="noindex,follow"', $html);
         $this->assertStringContainsString('CollectionPage', $html);
+    }
+
+    public function test_static_page_uses_admin_seo_overrides(): void
+    {
+        Page::where('key', 'portfolio')->where('locale', 'es')->firstOrFail()
+            ->seo()->create(['title' => 'Portafolio custom', 'description' => 'Descripcion custom']);
+
+        $this->get('/es/portfolio')->assertOk()
+            ->assertSee('Portafolio custom', false)
+            ->assertSee('Descripcion custom', false);
+        $this->get('/en/portfolio')->assertOk()->assertDontSee('Portafolio custom', false);
+    }
+
+    public function test_static_page_can_be_marked_noindex(): void
+    {
+        Page::where('key', 'privacy-policy')->where('locale', 'en')->firstOrFail()
+            ->seo()->create(['noindex' => true]);
+
+        $this->get('/en/privacy-policy')->assertOk()->assertSee('content="noindex,follow"', false);
     }
 }

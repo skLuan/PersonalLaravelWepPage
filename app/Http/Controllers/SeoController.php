@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Page;
 use App\Models\Post;
 use Illuminate\Http\Response;
 
@@ -22,10 +23,15 @@ class SeoController extends Controller
         $entries = [];
 
         // Pages that exist in every locale.
-        foreach (['home', 'portfolio', 'blog.index', 'privacy-policy'] as $name) {
+        $hidden = Page::query()->whereHas('seo', fn ($q) => $q->where('noindex', true))->get()
+            ->map(fn ($page) => $page->key.'|'.$page->locale)->all();
+
+        foreach (Page::KEYS as $name) {
             $alternates = [];
             foreach ($locales as $locale) {
-                $alternates[$locale] = route($name, ['locale' => $locale]);
+                if (! in_array($name.'|'.$locale, $hidden, true)) {
+                    $alternates[$locale] = route($name, ['locale' => $locale]);
+                }
             }
             foreach ($alternates as $url) {
                 $entries[] = ['loc' => $url, 'alternates' => $alternates];

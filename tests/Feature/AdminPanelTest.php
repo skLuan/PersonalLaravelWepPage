@@ -24,6 +24,7 @@ class AdminPanelTest extends TestCase
             'projects' => ['/admin/projects'],
             'new project' => ['/admin/projects/create'],
             'skills' => ['/admin/skills'],
+            'pages seo' => ['/admin/pages'],
             'profile' => ['/admin/profile'], // replaces Breeze /profile
         ];
     }
@@ -58,6 +59,7 @@ class AdminPanelTest extends TestCase
         $this->actingAs($admin);
         $this->get("/admin/posts/{$post->id}/edit")->assertOk()->assertSee($post->title);
         $this->get("/admin/categories/{$category->id}/edit")->assertOk();
+        $this->get('/admin/pages/'.\App\Models\Page::first()->id.'/edit')->assertOk();
         $this->get("/admin/projects/{$project->slug}/edit")->assertOk(); // Project routes by slug
     }
 

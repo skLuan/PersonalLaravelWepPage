@@ -2,6 +2,7 @@
 
 namespace App\View\Components;
 
+use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Component;
 use Illuminate\View\View;
@@ -36,6 +37,15 @@ class Seo extends Component
         public ?string $robots = null,
         ?array $schema = null,
     ) {
+        // Admin-managed SEO for repo-managed pages wins over the page's own texts.
+        $override = $this->pageSeo();
+        $title = $override?->title ?: $title;
+        $description = $override?->description ?: $description;
+        $canonical = $override?->canonical_url ?: $canonical;
+        $this->image = $override?->og_image ?: $image;
+        $this->robots = $override?->noindex ? 'noindex,follow' : $robots;
+        $this->title = $title;
+
         $appName = config('app.name', 'Laravel');
         $this->fullTitle = $title ? $title.' · '.$appName : $appName;
         $this->description = $description ?: __('messages.seo.description');
@@ -49,6 +59,17 @@ class Seo extends Component
     public function render(): View
     {
         return view('components.seo');
+    }
+
+    private function pageSeo(): ?\App\Models\SeoMeta
+    {
+        $name = Route::currentRouteName();
+        $name = $name ? preg_replace('/\.fallback$/', '', $name) : null;
+        if (! in_array($name, Page::KEYS, true)) {
+            return null;
+        }
+
+        return Page::query()->where('key', $name)->where('locale', app()->getLocale())->first()?->seo;
     }
 
     private function staticPageName(): ?string
