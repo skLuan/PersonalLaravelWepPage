@@ -29,6 +29,50 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-03 (2): JSON-LD graph
+
+**Branch:** `ccr-c1658e11-q5ji9c` (PR #11) · **Goal:** next step of plan item A.
+
+### Done
+- `<x-seo>` now prints one `application/ld+json` `@graph`: `WebSite` + `Person` (`config/site.php`, `sameAs` = only `https://github.com/skLuan`, taken from the repo URL) + a `WebPage` by default. Posts pass `BlogPosting` + `BreadcrumbList`. The placeholder JSON-LD in the footer was removed.
+
+### ✅ Works (verified)
+- `php artisan test`: 72 passed (PHP 8.3, local MariaDB). New test decodes the JSON and checks the node types on `/en` and on a post.
+
+### ❔ Not verified
+- Google's Rich Results / schema validator (no network tool used). Category and blog-index pages use the default `WebPage`, not `Blog`/`CollectionPage`. Social URLs for `sameAs` and the navbar/footer links are still unknown to me; Luan must supply them.
+
+### Next
+- `<h1>`/outline on portfolio, `/` redirect by language, `seo:audit`.
+
+---
+
+## 2026-12-03: SEO head tags, robots.txt and sitemap.xml
+
+**Branch:** `ccr-c1658e11-q5ji9c` (from `develop/blog` merge `777ce02`) · **Goal:** "take HEAD and continue the general plan": first open slice of Phase 0.5 item A.
+
+### Done
+- `<x-seo>` (`app/View/Components/Seo.php` + `components/seo.blade.php`) replaces the bare `<title>` in the layout: description, canonical, `hreflang` (+ `x-default`), Open Graph, Twitter card and optional robots. Static pages (home, portfolio, privacy; also their unprefixed copies) get a localized canonical and alternates automatically. Blog post/index/category pass their own values (post: `seo_meta` overrides, translations as alternates, `og:type=article`, cover as image); search is `noindex,follow`; a draft or `noindex` post is `noindex`.
+- `SeoController`: dynamic `/robots.txt` (blocks `/admin`, `/login`, has the `Sitemap:` line; `public/robots.txt` deleted) and `/sitemap.xml`.
+- New `seo.description` string in en/es. `tests/Feature/SeoTest.php` (6 tests). `plan.md` item A set to `[~]`; `architecture.md` route table updated.
+
+### ✅ Works (verified)
+- `php artisan test`: 71 passed in this container (PHP 8.3.6 with `composer install --ignore-platform-req=php`, local MariaDB 10.11, `.env` copied from `.env.example`, `npm run build`).
+
+### ❌ Broken / not working
+- Nothing known. Still open in item A: JSON-LD `@graph`, `<h1>` and heading outline on portfolio, `/` redirect by language, `llms.txt`, Markdown posts.
+
+### ❔ Not verified
+- Anything under PHP 8.4 (the real target); locks need 8.4 and I ran 8.3 ignoring that. CI will show it.
+- Docker, `npm test` / `npm run test:memory` (not run; no JS was changed).
+- The pages in a browser; I only read the rendered HTML in tests. `og:image` for covers relies on `Storage::disk('blog')->url()` being absolute: unchecked. If it is relative, social crawlers will ignore it.
+- Whether Search Console accepts the sitemap.
+
+### Next
+- JSON-LD `@graph` through `<x-seo>`, then `<h1>`/outline on portfolio, then `seo:audit` (A2).
+
+---
+
 ## 2026-12-02: Squid tentacles move like they're in water
 
 **Branch:** `develop/frontend` (main checkout, not committed) · **Goal:** Luan asked for the model's tentacles to animate as if in water while the squids move.

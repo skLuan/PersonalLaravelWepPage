@@ -4,6 +4,7 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BlogFeedController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PortfolioController;
+use App\Http\Controllers\SeoController;
 use App\Models\Category;
 use App\Models\Post;
 use Illuminate\Http\Request;
@@ -20,6 +21,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 */
 
 require __DIR__ . '/auth.php';
+
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 
 // No Breeze dashboard/profile: after login users go to /admin
 // (RouteServiceProvider::HOME); name, email and password are edited on

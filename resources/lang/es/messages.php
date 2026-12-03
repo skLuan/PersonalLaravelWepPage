@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // SEO
+    'seo.description' => "Sitio personal de Luan Erazo: portafolio, blog y experimentos con web, diseño y 3D.",
+
     // Navigation
     'nav.home' => 'Inicio',
     'nav.blog' => 'Blog',
