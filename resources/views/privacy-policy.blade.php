@@ -86,7 +86,7 @@
         <article>
             <h2 id="rights">Your Rights and Choices</h2>
             <p>Depending on your location, you may have rights to access, correct, or delete your data. To exercise these
-                rights or opt out of tracking, contact me at <a class="p-0" href="mailto:support@luane.online">support@luane.online</a>. You can also:</p>
+                rights or opt out of tracking, contact me at <a class="p-0" href="mailto:{{ config('site.email') }}">{{ config('site.email') }}</a>. You can also:</p>
             <ul>
                 <li>Opt out of Google Analytics as described above.</li>
                 <li>For Microsoft Clarity, refer to the Microsoft Privacy Statement for options.</li>
@@ -106,7 +106,7 @@
 
         <article>
             <h2 id="contact">Contact Me</h2>
-            <p>If you have questions, contact me at <a class="p-0" href="mailto:support@luane.online">support@luane.online</a>.</p>
+            <p>If you have questions, contact me at <a class="p-0" href="mailto:{{ config('site.email') }}">{{ config('site.email') }}</a>.</p>
         </article>
     </section>
 @endsection

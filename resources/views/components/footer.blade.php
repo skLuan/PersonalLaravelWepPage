@@ -21,47 +21,15 @@
         <div class="text-center lg:text-left lg:flex flex-row items-center justify-center">
             <h2 id="footer-social-heading" class="text-lg font-semibold p-0">{{ __('messages.footer.follow_me') }}</h2>
             <ul class="flex flex-row flex-wrap items-center justify-center" aria-labelledby="footer-social-heading">
-                <li>
-                    <a class="inline-flex" href="https://twitter.com/yourprofile" target="_blank"
-                        rel="noopener noreferrer" aria-label="{{ __('messages.social.medium') }}">
-                        <iconify-icon icon="simple-icons:medium" width="24" height="24"
-                            aria-hidden="true"></iconify-icon>
-                    </a>
-                </li>
-                <li>
-                    <a class="inline-flex" href="https://github.com/yourprofile" target="_blank"
-                        rel="noopener noreferrer" aria-label="{{ __('messages.social.github') }}">
-                        <iconify-icon icon="akar-icons:github-fill" width="24" height="24"
-                            aria-hidden="true"></iconify-icon>
-                    </a>
-                </li>
-                <li>
-                    <a class="inline-flex" href="https://linkedin.com/in/yourprofile" target="_blank"
-                        rel="noopener noreferrer" aria-label="{{ __('messages.social.linkedin') }}">
-                        <iconify-icon icon="icomoon-free:linkedin" width="24" height="24"
-                            aria-hidden="true"></iconify-icon>
-                    </a>
-                </li>
-                <li>
-                    <a class="inline-flex" href="https://instagram.com/yourprofile" target="_blank"
-                        rel="noopener noreferrer" aria-label="{{ __('messages.social.instagram') }}">
-                        <iconify-icon icon="akar-icons:instagram-fill" width="24" height="24"
-                            aria-hidden="true"></iconify-icon>
-                    </a>
-                </li>
-                <li>
-                    <a class="inline-flex" href="https://facebook.com/yourprofile" target="_blank"
-                        rel="noopener noreferrer" aria-label="{{ __('messages.social.facebook') }}">
-                        <iconify-icon icon="akar-icons:facebook-fill" width="24" height="24"
-                            aria-hidden="true"></iconify-icon>
-                    </a>
-                </li>
-                <li>
-                    <a class="inline-flex" href="mailto:youremail@example.com" aria-label="{{ __('messages.social.email') }}">
-                        <iconify-icon icon="akar-icons:mail-fill" width="24" height="24"
-                            aria-hidden="true"></iconify-icon>
-                    </a>
-                </li>
+                @foreach (collect(config('site.social', []))->filter(fn ($s) => filled($s['url'] ?? null) && $s['url'] !== 'mailto:') as $link)
+                    <li>
+                        <a class="inline-flex" href="{{ $link['url'] }}" aria-label="{{ __($link['label_key']) }}"
+                            @unless (str_starts_with($link['url'], 'mailto:')) target="_blank" rel="noopener noreferrer" @endunless>
+                            <iconify-icon icon="{{ $link['icon'] }}" width="24" height="24"
+                                aria-hidden="true"></iconify-icon>
+                        </a>
+                    </li>
+                @endforeach
             </ul>
         </div>
     </section>
@@ -72,7 +40,7 @@
             {{ __('messages.footer.built_with') }} <a class="p-0 text-skl-pink" href="https://laravel.com" target="_blank" rel="noopener noreferrer">Laravel</a> {{ __('messages.footer.and') }}
             <a class="p-0 text-skl-pink" href="https://filamentphp.com" target="_blank" rel="noopener noreferrer">Filament</a>.
         </p>
-        <p class="text-sm">© {{ date('Y') }} Luan Erazo. {{ __('messages.footer.all_rights_reserved') }}</p>
+        <p class="text-sm">Â© {{ date('Y') }} Luan Erazo. {{ __('messages.footer.all_rights_reserved') }}</p>
     </section>
     <section class="w-10/12 mx-auto">
         <p class="text-xs p-2 mx-auto text-justify">

@@ -1,14 +1,10 @@
 @php
     $isBlog = request()->routeIs('blog.*');
     $current = fn (bool $active) => $active ? 'aria-current=page' : '';
-    $socialLinks = [
-        ['url' => 'https://twitter.com/yourprofile', 'icon' => 'simple-icons:medium', 'label' => __('messages.social.medium')],
-        ['url' => 'https://github.com/yourprofile', 'icon' => 'akar-icons:github-fill', 'label' => __('messages.social.github')],
-        ['url' => 'https://linkedin.com/in/yourprofile', 'icon' => 'icomoon-free:linkedin', 'label' => __('messages.social.linkedin')],
-        ['url' => 'https://instagram.com/yourprofile', 'icon' => 'akar-icons:instagram-fill', 'label' => __('messages.social.instagram')],
-        ['url' => 'https://facebook.com/yourprofile', 'icon' => 'akar-icons:facebook-fill', 'label' => __('messages.social.facebook')],
-        ['url' => 'mailto:youremail@example.com', 'icon' => 'akar-icons:mail-fill', 'label' => __('messages.social.email')],
-    ];
+    $socialLinks = collect(config('site.social', []))
+        ->filter(fn ($s) => filled($s['url'] ?? null) && ($s['url'] ?? '') !== 'mailto:')
+        ->map(fn ($s) => ['url' => $s['url'], 'icon' => $s['icon'], 'label' => __($s['label_key'])])
+        ->values();
     if ($isBlog) {
         $navCategories = \App\Models\Category::query()->locale()->orderBy('name')->get();
         $activeCategory = request()->route('category');
