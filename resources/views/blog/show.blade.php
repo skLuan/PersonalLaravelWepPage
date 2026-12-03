@@ -1,4 +1,15 @@
-@extends('layouts.app', ['title' => $post->seo?->title ?: $post->title])
+@php
+    $alternates = collect([$post])->merge($translations)->mapWithKeys(fn ($p) => [$p->locale => $p->url()])->all();
+@endphp
+@extends('layouts.app', [
+    'title' => $post->seo?->title ?: $post->title,
+    'description' => $post->seo?->description ?: $post->summary(160),
+    'canonical' => $post->seo?->canonical_url ?: $post->url(),
+    'alternates' => $alternates,
+    'image' => $post->seo?->og_image ?: $post->coverUrl(),
+    'ogType' => 'article',
+    'robots' => $post->seo?->noindex || ! $post->isPublished() ? 'noindex,follow' : null,
+])
 
 @section('content')
     <div class="pt-24 w-full px-4">

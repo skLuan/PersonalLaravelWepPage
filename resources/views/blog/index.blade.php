@@ -1,4 +1,18 @@
-@extends('layouts.app', ['title' => $category ? $category->name . ' · ' . __('blog.title') : __('blog.title')])
+@php
+    $canonical = $category ? $category->url() : route('blog.index');
+    $alternates = $category
+        ? collect(config('app.available_locales'))->mapWithKeys(fn ($l) => [$l => $category->translation($l)?->url()])->filter()->all()
+        : collect(config('app.available_locales'))->mapWithKeys(fn ($l) => [$l => route('blog.index', ['locale' => $l])])->all();
+    if ($posts->currentPage() > 1) {
+        $canonical .= '?page='.$posts->currentPage();
+    }
+@endphp
+@extends('layouts.app', [
+    'title' => $category ? $category->name . ' · ' . __('blog.title') : __('blog.title'),
+    'description' => $category?->description ?: __('blog.intro'),
+    'canonical' => $canonical,
+    'alternates' => $alternates,
+])
 
 @section('content')
     <x-three-canvas />

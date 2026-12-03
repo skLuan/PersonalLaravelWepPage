@@ -7,7 +7,8 @@
 
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ isset($title) && $title ? $title . ' · ' . config('app.name', 'Laravel') : config('app.name', 'Laravel') }}</title>
+    <x-seo :title="$title ?? null" :description="$description ?? null" :canonical="$canonical ?? null"
+        :alternates="$alternates ?? null" :image="$image ?? null" :type="$ogType ?? 'website'" :robots="$robots ?? null" />
 
     <script>
         // Apply the theme before paint. localStorage.theme is shared with the
