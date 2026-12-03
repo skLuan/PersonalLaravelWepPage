@@ -60,4 +60,19 @@ class SeoTest extends TestCase
         $this->assertStringContainsString('hreflang="es" href="'.$es->url().'"', $html);
         $this->assertStringContainsString('<meta property="og:type" content="article">', $html);
     }
+
+    public function test_json_ld_graph_is_valid_and_has_page_nodes(): void
+    {
+        $post = Post::factory()->create(['locale' => 'en', 'published_at' => now()->subDay()]);
+
+        foreach ([['/en', ['WebSite', 'Person', 'WebPage']], [$post->url(), ['WebSite', 'Person', 'BlogPosting', 'BreadcrumbList']]] as [$url, $types]) {
+            $html = $this->get($url)->assertOk()->getContent();
+            $this->assertSame(1, substr_count($html, 'application/ld+json'));
+            preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $m);
+            $data = json_decode($m[1], true, flags: JSON_THROW_ON_ERROR);
+
+            $this->assertSame('https://schema.org', $data['@context']);
+            $this->assertEqualsCanonicalizing($types, array_column($data['@graph'], '@type'));
+        }
+    }
 }

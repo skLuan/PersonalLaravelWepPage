@@ -8,7 +8,7 @@
     <!-- CSRF Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <x-seo :title="$title ?? null" :description="$description ?? null" :canonical="$canonical ?? null"
-        :alternates="$alternates ?? null" :image="$image ?? null" :type="$ogType ?? 'website'" :robots="$robots ?? null" />
+        :alternates="$alternates ?? null" :image="$image ?? null" :type="$ogType ?? 'website'" :robots="$robots ?? null" :schema="$schema ?? null" />
 
     <script>
         // Apply the theme before paint. localStorage.theme is shared with the

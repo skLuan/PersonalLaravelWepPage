@@ -24,3 +24,4 @@
     <meta property="og:image" content="{{ $image }}">
 @endif
 <meta name="twitter:card" content="{{ $image ? 'summary_large_image' : 'summary' }}">
+<script type="application/ld+json">{!! $jsonLd !!}</script>

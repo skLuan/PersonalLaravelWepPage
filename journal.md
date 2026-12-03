@@ -29,6 +29,24 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-03 (2): JSON-LD graph
+
+**Branch:** `ccr-c1658e11-q5ji9c` (PR #11) · **Goal:** next step of plan item A.
+
+### Done
+- `<x-seo>` now prints one `application/ld+json` `@graph`: `WebSite` + `Person` (`config/site.php`, `sameAs` = only `https://github.com/skLuan`, taken from the repo URL) + a `WebPage` by default. Posts pass `BlogPosting` + `BreadcrumbList`. The placeholder JSON-LD in the footer was removed.
+
+### ✅ Works (verified)
+- `php artisan test`: 72 passed (PHP 8.3, local MariaDB). New test decodes the JSON and checks the node types on `/en` and on a post.
+
+### ❔ Not verified
+- Google's Rich Results / schema validator (no network tool used). Category and blog-index pages use the default `WebPage`, not `Blog`/`CollectionPage`. Social URLs for `sameAs` and the navbar/footer links are still unknown to me; Luan must supply them.
+
+### Next
+- `<h1>`/outline on portfolio, `/` redirect by language, `seo:audit`.
+
+---
+
 ## 2026-12-03: SEO head tags, robots.txt and sitemap.xml
 
 **Branch:** `ccr-c1658e11-q5ji9c` (from `develop/blog` merge `777ce02`) · **Goal:** "take HEAD and continue the general plan": first open slice of Phase 0.5 item A.
