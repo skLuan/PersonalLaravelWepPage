@@ -9,4 +9,12 @@ return [
             'https://github.com/skLuan',
         ],
     ],
+
+    // Social links for the site
+    'social' => [
+        'github' => 'https://github.com/skLuan',
+        'linkedin' => 'https://www.linkedin.com/in/erazoluan/',
+        'twitter' => '',
+        'email' => 'info@thelambstudio.com',
+    ],
 ];

@@ -1,4 +1,17 @@
-import { CapsuleGeometry, CylinderGeometry, BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import {
+    AdditiveBlending,
+    BoxGeometry,
+    CanvasTexture,
+    CapsuleGeometry,
+    Color,
+    CylinderGeometry,
+    Group,
+    Mesh,
+    MeshStandardMaterial,
+    SRGBColorSpace,
+    Sprite,
+    SpriteMaterial,
+} from "three";
 
 /**
  * Procedural submarine (no model file needed): a capsule hull along +Z, a
@@ -42,6 +55,20 @@ function createSubmarine({ color = "#f2c230", length = 6 } = {}) {
     group.add(propeller);
     group.propeller = propeller;
 
+    // Halo: a soft additive glow that always faces the camera.
+    const haloTexture = createHaloTexture(color);
+    const haloMaterial = new SpriteMaterial({
+        map: haloTexture,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+    });
+    const halo = new Sprite(haloMaterial);
+    halo.scale.setScalar(length * 2.4);
+    halo.renderOrder = -1;
+    group.add(halo);
+    group.halo = halo;
+
     let disposed = false;
     group.dispose = () => {
         if (disposed) return;
@@ -49,8 +76,32 @@ function createSubmarine({ color = "#f2c230", length = 6 } = {}) {
         group.traverse((object) => object.geometry?.dispose?.());
         body.dispose();
         dark.dispose();
+        haloMaterial.dispose();
+        haloTexture?.dispose();
     };
     return group;
+}
+
+/**
+ * Radial gradient on a canvas; null where 2D canvas isn't available (tests).
+ * @returns {CanvasTexture|null}
+ */
+function createHaloTexture(color, size = 128) {
+    const canvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+    const ctx = canvas?.getContext?.("2d");
+    if (!ctx) return null;
+    canvas.width = canvas.height = size;
+    const c = new Color(color);
+    const rgb = `${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}`;
+    const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    gradient.addColorStop(0, `rgba(${rgb}, 0.55)`);
+    gradient.addColorStop(0.4, `rgba(${rgb}, 0.2)`);
+    gradient.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
 }
 
 export { createSubmarine };

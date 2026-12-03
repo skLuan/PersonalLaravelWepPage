@@ -1,14 +1,17 @@
 import { Plane, Raycaster, Vector2, Vector3 } from "three";
 
 const SUB_Y = 8;
-const FOLLOW_RATE = 2.5; // 1/s, exponential smoothing (was 6: it chased the cursor too fast)
-const TURN_RATE = 4;
-const PARK_MARGIN = 0.15; // fraction of the viewport from the bottom-right corner
+const FOLLOW_RATE = { fine: 6, coarse: 2 }; // 1/s, exponential smoothing; slower on touch
+const TURN_RATE = 8;
+// Resting spot before any input, as fractions of the viewport: upper-left,
+// in the open band above the page content.
+const PARK = { x: 0.25, y: 0.2 };
 
 /**
- * Moves the submarine under the pointer (desktop) or lets the user drag it
- * from a parked corner through a DOM handle (touch). The canvas sits behind
- * the page content, so every listener goes on document/window or the handle.
+ * Moves the submarine toward the pointer (desktop) or the last touch point
+ * (touch devices, including touches that scroll the page). The canvas sits
+ * behind the page content, so every listener goes on the document and is
+ * passive: the page keeps scrolling normally.
  *
  * The target is stored in screen coordinates and re-projected each tick, so
  * the sub stays under the cursor/finger while the camera scrolls.
@@ -23,24 +26,20 @@ class SubmarineController {
      * @param {AbortSignal} options.signal
      * @param {"fine"|"coarse"} [options.mode]
      * @param {() => boolean} [options.reducedMotion]
-     * @param {() => void} [options.onChange] called after a pointer event (render when the loop is idle)
+     * @param {() => void} [options.onChange] called after an input event (render when the loop is idle)
      * @param {Document} [options.doc]
      */
     constructor({ camera, submarine, getRect, signal, mode = "fine", reducedMotion = () => false, onChange = () => {}, doc = document }) {
         this.camera = camera;
         this.submarine = submarine;
         this.getRect = getRect;
-        this.signal = signal;
         this.reducedMotion = reducedMotion;
         this.onChange = onChange;
-        this.doc = doc;
         this.y = SUB_Y;
 
         this.screen = null; // { x, y } client coordinates of the target
         this.target = new Vector3(0, SUB_Y, 0);
         this.placed = false;
-        this.dragging = false;
-        this.handle = null;
 
         this._plane = new Plane(new Vector3(0, 1, 0), -SUB_Y);
         this._ray = new Raycaster();
@@ -56,6 +55,16 @@ class SubmarineController {
             { passive: true, signal }
         );
 
+        // Touch events keep firing while the browser scrolls (pointer events get
+        // cancelled), so the sub follows the finger even during a scroll.
+        const onTouch = (event) => {
+            const touch = event.touches?.[0];
+            if (!touch) return;
+            this.setScreenTarget(touch.clientX, touch.clientY);
+        };
+        doc.addEventListener("touchstart", onTouch, { passive: true, signal });
+        doc.addEventListener("touchmove", onTouch, { passive: true, signal });
+
         this.setMode(mode);
     }
 
@@ -63,25 +72,26 @@ class SubmarineController {
     setMode(mode) {
         if (mode === this.mode) return;
         this.mode = mode;
-        if (mode === "coarse") {
-            this.#createHandle();
-            this.park();
-        } else {
-            this.#removeHandle();
-        }
+        if (!this.touched) this.park();
     }
 
     /** Aim at a point on screen (client coordinates). */
     setScreenTarget(x, y) {
-        this.screen = { x, y };
-        this.#refresh();
+        this.touched = true;
+        this.#aim(x, y);
     }
 
-    /** Touch mode: rest in the bottom-right corner of the canvas. */
+    #aim(x, y) {
+        this.screen = { x, y };
+        if (this.reducedMotion() || !this.placed) this.tick(0); // the loop may be stopped
+        this.onChange();
+    }
+
+    /** Rest at the parking spot until the first pointer/touch; then stay at the last one. */
     park() {
-        if (this.mode !== "coarse") return;
+        if (this.touched) return;
         const { left, top, width, height } = this.getRect();
-        this.setScreenTarget(left + width * (1 - PARK_MARGIN), top + height * (1 - PARK_MARGIN));
+        this.#aim(left + width * PARK.x, top + height * PARK.y);
     }
 
     /**
@@ -102,98 +112,35 @@ class SubmarineController {
             this.target.copy(this._point);
         }
         const sub = this.submarine;
-        const instant = !this.placed || this.reducedMotion() || delta <= 0;
         const dx = this.target.x - sub.position.x;
         const dz = this.target.z - sub.position.z;
 
-        if (instant) {
+        if (!this.placed || this.reducedMotion()) {
             sub.position.copy(this.target);
             this.placed = true;
-        } else {
-            const t = 1 - Math.exp(-delta * FOLLOW_RATE);
-            sub.position.x += dx * t;
-            sub.position.z += dz * t;
-            sub.position.y = this.y;
-
-            const speed = Math.hypot(dx, dz);
-            if (speed > 0.05) {
-                const yaw = Math.atan2(dx, dz);
-                let diff = yaw - sub.rotation.y;
-                diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-                sub.rotation.y += diff * (1 - Math.exp(-delta * TURN_RATE));
-            }
-            // Bank into turns and spin the propeller with speed.
-            sub.rotation.z = Math.max(-0.4, Math.min(0.4, -dx * 0.05));
-            if (sub.propeller) sub.propeller.rotation.z += delta * (2 + speed * 2);
+            return;
         }
-        this.syncHandle();
-    }
+        if (delta <= 0) return;
 
-    /** Touch mode: keep the DOM handle over the projected sub. */
-    syncHandle() {
-        if (!this.handle) return;
-        const { left, top, width, height } = this.getRect();
-        const p = this._point.copy(this.submarine.position).project(this.camera);
-        const x = left + ((p.x + 1) / 2) * width;
-        const y = top + ((1 - p.y) / 2) * height;
-        this.handle.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-    }
+        const rate = FOLLOW_RATE[this.mode] ?? FOLLOW_RATE.fine;
+        const t = 1 - Math.exp(-delta * rate);
+        sub.position.x += dx * t;
+        sub.position.z += dz * t;
+        sub.position.y = this.y;
 
-    dispose() {
-        this.#removeHandle();
-    }
-
-    #refresh() {
-        if (this.reducedMotion() || this.dragging || !this.placed) {
-            // The loop may be stopped: apply immediately.
-            this.tick(0);
+        const speed = Math.hypot(dx, dz);
+        if (speed > 0.05) {
+            const yaw = Math.atan2(dx, dz);
+            let diff = yaw - sub.rotation.y;
+            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+            sub.rotation.y += diff * (1 - Math.exp(-delta * TURN_RATE));
         }
-        this.onChange();
+        // Bank into turns and spin the propeller with speed.
+        sub.rotation.z = Math.max(-0.4, Math.min(0.4, -dx * 0.05));
+        if (sub.propeller) sub.propeller.rotation.z += delta * (2 + speed * 2);
     }
 
-    #createHandle() {
-        if (this.handle) return;
-        const handle = this.doc.createElement("button");
-        handle.type = "button";
-        handle.className = "submarine-handle";
-        handle.setAttribute("aria-label", "Submarino");
-        const signal = this.signal;
-
-        handle.addEventListener(
-            "pointerdown",
-            (event) => {
-                event.preventDefault();
-                this.dragging = true;
-                handle.setPointerCapture?.(event.pointerId);
-                this.setScreenTarget(event.clientX, event.clientY);
-            },
-            { signal }
-        );
-        handle.addEventListener(
-            "pointermove",
-            (event) => {
-                if (!this.dragging) return;
-                this.setScreenTarget(event.clientX, event.clientY);
-            },
-            { signal }
-        );
-        const release = (event) => {
-            if (!this.dragging) return;
-            this.dragging = false;
-            handle.releasePointerCapture?.(event.pointerId);
-        };
-        handle.addEventListener("pointerup", release, { signal });
-        handle.addEventListener("pointercancel", release, { signal });
-
-        this.doc.body.append(handle);
-        this.handle = handle;
-    }
-
-    #removeHandle() {
-        this.handle?.remove();
-        this.handle = null;
-        this.dragging = false;
-    }
+    dispose() {}
 }
 
 export { SubmarineController, SUB_Y };
