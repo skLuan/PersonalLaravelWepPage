@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => __('blog.search.title') . ' · ' . __('blog.title')])
+@extends('layouts.app', ['title' => __('blog.search.title') . ' · ' . __('blog.title'), 'robots' => 'noindex,follow'])
 
 @section('content')
     <x-three-canvas />

@@ -1,4 +1,38 @@
-@extends('layouts.app', ['title' => $post->seo?->title ?: $post->title])
+@php
+    $alternates = collect([$post])->merge($translations)->mapWithKeys(fn ($p) => [$p->locale => $p->url()])->all();
+    $schema = [
+        array_filter([
+            '@type' => 'BlogPosting',
+            'headline' => $post->title,
+            'description' => $post->seo?->description ?: $post->summary(160),
+            'url' => $post->url(),
+            'mainEntityOfPage' => $post->url(),
+            'inLanguage' => $post->locale,
+            'datePublished' => $post->published_at?->toAtomString(),
+            'dateModified' => $post->updated_at?->toAtomString(),
+            'image' => $post->seo?->og_image ?: $post->coverUrl(),
+            'author' => ['@id' => rtrim(url('/'), '/').'/#person'],
+            'isPartOf' => ['@id' => rtrim(url('/'), '/').'/#website'],
+        ]),
+        [
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => __('blog.title'), 'item' => route('blog.index')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $post->title, 'item' => $post->url()],
+            ],
+        ],
+    ];
+@endphp
+@extends('layouts.app', [
+    'title' => $post->seo?->title ?: $post->title,
+    'description' => $post->seo?->description ?: $post->summary(160),
+    'canonical' => $post->seo?->canonical_url ?: $post->url(),
+    'alternates' => $alternates,
+    'image' => $post->seo?->og_image ?: $post->coverUrl(),
+    'ogType' => 'article',
+    'schema' => $schema,
+    'robots' => $post->seo?->noindex || ! $post->isPublished() ? 'noindex,follow' : null,
+])
 
 @section('content')
     <div class="pt-24 w-full px-4">

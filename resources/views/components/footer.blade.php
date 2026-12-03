@@ -79,23 +79,4 @@
             {{ __('messages.footer.privacy_text') }}
         </p>
     </section>
-    <script type="application/ld+json">
-  {
-    "@@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "Luan Erazo's Personal Site",
-    "url": "https://luane.online",
-    "author": {
-      "@type": "Person",
-      "name": "Luan Erazo"
-    },
-    "sameAs": [
-      "https://twitter.com/yourprofile",
-      "https://github.com/yourprofile",
-      "https://linkedin.com/in/yourprofile",
-      "https://instagram.com/yourprofile",
-      "https://facebook.com/yourprofile"
-    ]
-  }
-  </script>
 </footer>
