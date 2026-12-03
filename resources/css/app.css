@@ -73,7 +73,26 @@
  */
 @layer components {
     .skl-paper {
-        @apply bg-skl-white-true text-skl-black dark:bg-skl-grey dark:text-skl-white;
+        @apply bg-skl-white-true text-skl-black dark:bg-skl-abyss dark:text-skl-white;
+    }
+    /* Frosted glass over the 3D sea: the squids and the sub stay visible,
+       blurred, under a dense tint that keeps the text legible. Opaque when
+       the browser can't blur or the user asks for less transparency. */
+    .skl-glass {
+        @apply border-t border-skl-black/10 bg-skl-white-true/[.72] text-skl-black dark:border-skl-white/15 dark:bg-skl-abyss/60 dark:text-skl-white;
+        -webkit-backdrop-filter: blur(16px) saturate(140%);
+        backdrop-filter: blur(16px) saturate(140%);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .skl-glass {
+            @apply bg-skl-white-true dark:bg-skl-abyss;
+        }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+        .skl-glass {
+            @apply bg-skl-white-true dark:bg-skl-abyss;
+        }
     }
     .skl-paper ::selection {
         @apply bg-skl-purple text-skl-white-true;

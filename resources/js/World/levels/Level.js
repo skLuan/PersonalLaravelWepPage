@@ -28,7 +28,8 @@ class Level {
         narrowMaxWidth: 500,
         squids: {
             count: 5,
-            maxSpeed: 5,
+            // World units per second. Was 5; slowed to a calmer drift (2026-12-03).
+            maxSpeed: 3,
             /**
              * The squid model (see components/squidModel.js). `length` is in
              * world units along the swim direction. Set `model: null` for cones.

@@ -3,6 +3,8 @@ import * as YUKA from 'yuka';
 import { levelFor, levels } from '../../../resources/js/World/levels/index.js';
 import { PortfolioLevel } from '../../../resources/js/World/levels/PortfolioLevel.js';
 import { BlogLevel } from '../../../resources/js/World/levels/BlogLevel.js';
+import { HomeLevel } from '../../../resources/js/World/levels/HomeLevel.js';
+import { Level } from '../../../resources/js/World/levels/Level.js';
 import { PathCreator } from '../../../resources/js/World/components/PathCreator.js';
 import { VehicleStateController } from '../../../resources/js/World/systems/VehicleStateController.js';
 
@@ -10,7 +12,20 @@ describe('levelFor', () => {
     it('picks the level by URL path', () => {
         expect(levelFor({ pathname: '/es/blog/my-post' })).toBe(BlogLevel);
         expect(levelFor({ pathname: '/en/portfolio' })).toBe(PortfolioLevel);
-        expect(levelFor({ pathname: '/' })).toBe(PortfolioLevel);
+        expect(levelFor({ pathname: '/' })).toBe(HomeLevel);
+        expect(levelFor({ pathname: '/es' })).toBe(HomeLevel);
+        expect(levelFor({ pathname: '/en/' })).toBe(HomeLevel);
+        expect(levelFor({ pathname: '/en/privacy-policy' })).toBe(PortfolioLevel);
+    });
+
+    it('home has the calmest school and its own path on phones', () => {
+        const speeds = [PortfolioLevel, BlogLevel].map((L) => L.config.squids.maxSpeed);
+        expect(Math.max(...speeds)).toBeLessThanOrEqual(Level.config.squids.maxSpeed);
+        expect(HomeLevel.config.squids.maxSpeed).toBeLessThan(Math.min(...speeds));
+        expect(HomeLevel.config.squids.model).toEqual(Level.config.squids.model);
+        const level = new HomeLevel({ viewport: { width: 390, height: 844 } });
+        expect(level.waypointsFor(390)).toBe(HomeLevel.config.narrowWaypoints);
+        expect(level.waypointsFor(1366)).toBe(HomeLevel.config.waypoints);
     });
 
     it('lets data-level win over the path, and ignores unknown ids', () => {

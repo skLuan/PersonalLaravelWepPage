@@ -29,6 +29,39 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-03 (3): Glass over the sea, darker dark mode, home level, slower school
+
+**Branch:** `feature/submarine` (main checkout, on top of the uncommitted submarine work; nothing committed) · **Goal:** Luan's screenshots: darker background; the post list as glass so the squids and the sub show through, legibility first; the same on home with its own level; slower motion.
+
+### Done
+- New token `skl-abyss` `#060A13`: the dark `skl-paper` background (was `skl-grey` `#101828`).
+- `.skl-glass` in `app.css`: 72 % white / 60 % abyss tint + `backdrop-filter: blur(16px) saturate(140%)`, top hairline + inset highlight. Opaque fallback without `backdrop-filter` or with `prefers-reduced-transparency`. Used for the post-list sheet on blog index/category/search and for home's lower half.
+- Home: hero (name + tagline) sits on the open sea in a `min-h-[58dvh]` band; the intro paragraph, latest posts and portfolio move onto the glass. `<x-three-canvas level="home" />` (component now takes `level` → `data-level`). Layout loads `3dMain.js` on `home` / `home.fallback` too.
+- `levels/HomeLevel.js`: pink path in the open water right of the name (x 22–50, z −34…2), `narrowWaypoints` behind the title on phones, spawn on the path, `maxSpeed` 2.2. `levelFor` also maps `/`, `/en`, `/es` to it.
+- Slower: base `Level.config.squids.maxSpeed` 5 → 3 (portfolio and blog inherit it). Submarine `FOLLOW_RATE` 6 → 2.5 and `TURN_RATE` 8 → 4 (the sub chased the cursor quickly on desktop). Assumption: "make it slower" meant both the school and the sub.
+- Tests: `levels.test.js` (home paths, speeds, narrow waypoints), `world.test.js` level switching now cycles through 3 levels, memory spec covers `home`, `HomePageTest` checks `data-level="home"`.
+- Docs: architecture (Reading pages, Home level, diagram, tree), CLAUDE.md (3D bundle routes, glass), plan (per-page levels `[~]`, two new bugs below).
+
+### ✅ Works (verified)
+- `npm test` **54 passed**. `npm run test:memory` **7 passed** (new `home: steady state` has 0 leftover GL objects/listeners, +0.25 MB heap).
+- `php artisan test`: **80 passed, 1 failed** (`SeoTest` sitemap, see Broken; unrelated).
+- Playwright (SwiftShader) screenshots, mouse moved so the sub sits under the glass: `/en/blog` dark + light at 1366×860, `/es/blog` dark at 390×844, `/en` dark top and scrolled. Home loads the `home` level; the school loops right of the name on the pink path; squids and sub show as soft shapes through the glass; no horizontal overflow. The only console messages were the HMR websocket (unreachable from the screenshot container) and SwiftShader `ReadPixels` warnings.
+
+### ❌ Broken / not working
+- **Sitemap 500 in the dev container** (pre-existing, from `64a6d04`): `short_open_tag=On` makes the `<?xml` string in `seo/sitemap.blade.php` a ParseError. Added to plan.md.
+- **Submarine drag handle unstyled on touch** (in the uncommitted submarine work): its CSS is in `resources/sass/app.scss`, which Vite no longer builds. Added to plan.md; not changed here.
+- `public/hot` was missing again at the start (Vite running), so the app served old `public/build` assets until `docker compose restart node`.
+
+### ❔ Not verified
+- A real GPU and Safari/Firefox: `backdrop-filter` blur over a WebGL canvas that redraws every frame may cost frames on low-end phones. If so, lower the blur or drop it on `(pointer: coarse)`.
+- Contrast was estimated, not measured with a tool (worst case: muted text over a blurred red squid at 60 % tint).
+- Whether 2.2 / 3 and the sub's 2.5 feel right live: tune in `HomeLevel.js`, `Level.js`, `SubmarineController.js`.
+
+### Next
+- Luan watches it live; commit (the submarine files are still uncommitted on this branch).
+
+---
+
 ## 2026-12-03 (2): JSON-LD graph
 
 **Branch:** `ccr-c1658e11-q5ji9c` (PR #11) · **Goal:** next step of plan item A.

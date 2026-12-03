@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 import { createCamera } from "./components/camera.js";
 import { createScene } from "./components/scene.js";
+import { createSubmarine } from "./components/submarine.js";
+import { SubmarineController } from "./systems/SubmarineController.js";
 import { createDirectionalLight, createHemisphereLight } from "./components/lights.js";
 import { helpers } from "./systems/helpers.js";
 import { Loop } from "./systems/Loop.js";
@@ -61,9 +63,12 @@ class World {
             signal,
             onResize: (width, height) => {
                 this.level?.onResize?.(width, height);
+                this.submarine?.park();
                 if (!this.loop.running) this.loop.render();
             },
         });
+
+        this.#createSubmarine(signal);
 
         window.addEventListener("scroll", () => this.#onScroll(), { passive: true, signal });
         document.addEventListener("visibilitychange", () => this.#syncLoop(), { signal });
@@ -95,20 +100,22 @@ class World {
             return null;
         }
         this.level = level;
-        this.loop.updatables = [level];
+        this.loop.updatables = [level, this.submarine];
 
         const { height } = level.config.camera;
         this.camera.position.set(0, height, 0);
         this.camera.lookAt(0, 0, 0);
         this.#onScroll();
         level.tick(0); // place the agents before the first frame
+        this.submarine.park();
+        this.submarine.tick(0);
         this.loop.render();
         return level;
     }
 
     unloadLevel() {
         if (!this.level) return;
-        this.loop.updatables = [];
+        this.loop.updatables = [this.submarine];
         this.level.dispose();
         this.level = null;
     }
@@ -129,6 +136,8 @@ class World {
         this.stop();
         this.unloadLevel();
         this.events.abort();
+        this.submarine.dispose();
+        this.loop.updatables = [];
 
         this.scene.traverse((object) => {
             object.geometry?.dispose?.();
@@ -158,7 +167,36 @@ class World {
         if (!level) return;
         this.camera.position.z = scrollY * level.config.camera.scrollFactor;
         level.onScroll?.(scrollY);
+        // Camera moved: keep the sub under its screen target when the loop is idle.
+        if (!this.loop.running) this.submarine.tick(0);
         if (!this.loop.running && this.running) this.loop.render();
+    }
+
+    #createSubmarine(signal) {
+        this.submarineMesh = createSubmarine();
+        this.scene.add(this.submarineMesh);
+
+        const coarseQuery = window.matchMedia?.("(pointer: coarse)") ?? null;
+        const modeOf = () => (coarseQuery?.matches ? "coarse" : "fine");
+
+        this.submarine = new SubmarineController({
+            camera: this.camera,
+            submarine: this.submarineMesh,
+            getRect: () => {
+                const rect = this.renderer.domElement.getBoundingClientRect?.();
+                if (rect?.width && rect?.height) return rect;
+                return { left: 0, top: 0, width: this.resizer?.width || 0, height: this.resizer?.height || 0 };
+            },
+            signal,
+            mode: modeOf(),
+            reducedMotion: () => this.reducedMotion,
+            onChange: () => {
+                if (!this.loop.running && this.running) this.loop.render();
+            },
+        });
+        this.loop.updatables = [this.submarine];
+
+        coarseQuery?.addEventListener?.("change", () => this.submarine.setMode(modeOf()), { signal });
     }
 
     #enableDebug(signal) {

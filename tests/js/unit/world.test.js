@@ -3,6 +3,7 @@ import { World } from '../../../resources/js/World/World.js';
 import { Level } from '../../../resources/js/World/levels/Level.js';
 import { PortfolioLevel } from '../../../resources/js/World/levels/PortfolioLevel.js';
 import { BlogLevel } from '../../../resources/js/World/levels/BlogLevel.js';
+import { HomeLevel } from '../../../resources/js/World/levels/HomeLevel.js';
 import {
     createFakeRenderer,
     fakeSquidGLTF,
@@ -105,13 +106,13 @@ describe('Level switching', () => {
             const previous = world.level;
             const { items, disposed } = disposablesOf(previous);
 
-            await world.loadLevel(i % 2 ? PortfolioLevel : BlogLevel);
+            await world.loadLevel([PortfolioLevel, BlogLevel, HomeLevel][i % 3]);
 
             expect(disposed.size).toBe(items.size);
             expect(previous.root.parent).toBeNull();
             expect(previous.entityManager.entities).toHaveLength(0);
             expect(world.scene.children).toHaveLength(baseChildren);
-            expect(world.loop.updatables).toEqual([world.level]);
+            expect(world.loop.updatables).toEqual([world.level, world.submarine]);
         }
         world.dispose();
     });

@@ -39,6 +39,8 @@ export default {
                     DEFAULT: '#FFC030',
                 },
                 'skl-purple': '#301770',
+                // Deep-sea background of the dark reading pages (darker than skl-grey).
+                'skl-abyss': '#060A13',
             },
             maxWidth: {
                 '10/12': '83.333333%',

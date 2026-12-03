@@ -29,6 +29,12 @@ class HomePageTest extends TestCase
         $this->get('/es')->assertOk()->assertSee('Entrada en español')->assertDontSee('English post 4');
     }
 
+    public function test_home_loads_the_3d_home_level(): void
+    {
+        // (@vite prints nothing under withoutVite(), so the 3dMain include itself isn't checked here.)
+        $this->get('/en')->assertOk()->assertSee('data-level="home"', false);
+    }
+
     public function test_home_without_posts_says_so(): void
     {
         $this->get('/en')->assertOk()->assertSee(__('blog.empty', [], 'en'));

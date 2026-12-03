@@ -15,7 +15,7 @@
         @include('blog.partials.search-form')
     </header>
 
-    <div class="skl-paper relative z-10 border-t skl-rule">
+    <div class="skl-glass relative z-10">
         <section class="mx-auto max-w-[760px] px-5 pb-24 pt-4 sm:px-8" aria-label="{{ __('blog.search.title') }}">
             @if ($posts->isEmpty())
                 <p class="py-10 p-0 font-skl-reading text-lg skl-muted">{{ __('blog.search.none') }}</p>

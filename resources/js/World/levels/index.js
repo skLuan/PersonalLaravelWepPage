@@ -1,10 +1,12 @@
 import { PortfolioLevel } from "./PortfolioLevel.js";
 import { BlogLevel } from "./BlogLevel.js";
+import { HomeLevel } from "./HomeLevel.js";
 
 /** Every level by id. Add new pages here. */
 const levels = {
     [PortfolioLevel.id]: PortfolioLevel,
     [BlogLevel.id]: BlogLevel,
+    [HomeLevel.id]: HomeLevel,
 };
 
 const defaultLevel = PortfolioLevel;
@@ -18,6 +20,8 @@ function levelFor({ id = null, pathname = "/" } = {}) {
     const path = pathname.toLowerCase();
     if (path.includes("/blog")) return BlogLevel;
     if (path.includes("/portfolio")) return PortfolioLevel;
+    // "/", "/en", "/es/" … (the home page) when the container names no level.
+    if (/^\/([a-z]{2}\/?)?$/.test(path)) return HomeLevel;
     return defaultLevel;
 }
 

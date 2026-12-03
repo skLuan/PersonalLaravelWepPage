@@ -19,7 +19,7 @@ Blade: layouts/app ─ navbar ─ @yield('content') ─ footer
   │      ├─ @vite app.css + app.js            (every page)
   │      └─ @vite 3dMain.js                    (routes portfolio* / blog.*)
   ▼
-Browser: <x-three-canvas/> #scene-container ◄── 3dMain.js → World (once) → PortfolioLevel | BlogLevel
+Browser: <x-three-canvas/> #scene-container ◄── 3dMain.js → World (once) → HomeLevel | PortfolioLevel | BlogLevel
 ```
 
 ## Routes
@@ -96,7 +96,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 | `resources/css/app.css` | Tailwind layers and global typography, plus the reading components (`skl-paper`, `skl-prose`, `skl-progress`, …, see below). (`resources/sass/` is legacy and is no longer a Vite input.) |
 | `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` / `skl-reading` (Literata) fonts, `darkMode: 'class'`. |
 
-**Reading pages (home, blog index, category, search, post).** Two voices: Chakra Petch (`font-skl-titles`) for titles, meta and UI, and Literata (`font-skl-reading`) for the words, as on Medium. The pages set `@section('body_class', 'skl-paper')` (white, or `skl-grey` navy in dark mode) and `@section('full_bleed', true)`, which removes `<main>`'s centred max-width and padding so each page lays out its own column (720–760 px for reading). On the blog index, category and search pages the squid canvas shows in the header band, and an opaque `skl-paper` sheet with the posts scrolls over it. Post rows are `blog/partials/post-card` (`$lead` for the first post on page 1, `$compact` on home). The post body uses `.skl-prose`. `.skl-progress` is a reading progress bar driven by a CSS scroll timeline on `.skl-article`, with no JS; browsers without `animation-timeline` don't show it. `.skl-plain` / `.skl-link` undo the global `a`/`p` base styles (text-xl, p-2, pink, Nunito). `Post::readingMinutes()` assumes 230 words per minute.
+**Reading pages (home, blog index, category, search, post).** Two voices: Chakra Petch (`font-skl-titles`) for titles, meta and UI, and Literata (`font-skl-reading`) for the words, as on Medium. The pages set `@section('body_class', 'skl-paper')` (white, or `skl-abyss` `#060A13` in dark mode) and `@section('full_bleed', true)`, which removes `<main>`'s centred max-width and padding so each page lays out its own column (720–760 px for reading). On home and on the blog index, category and search pages the squid canvas shows in the header band, and a `.skl-glass` sheet scrolls over it: a 72 % white / 60 % abyss tint with `backdrop-filter: blur(16px)`, so the squids and the submarine stay visible, blurred, behind the text. It falls back to opaque without `backdrop-filter` or with `prefers-reduced-transparency`. Posts have no canvas. Post rows are `blog/partials/post-card` (`$lead` for the first post on page 1, `$compact` on home). The post body uses `.skl-prose`. `.skl-progress` is a reading progress bar driven by a CSS scroll timeline on `.skl-article`, with no JS; browsers without `animation-timeline` don't show it. `.skl-plain` / `.skl-link` undo the global `a`/`p` base styles (text-xl, p-2, pink, Nunito). `Post::readingMinutes()` assumes 230 words per minute.
 
 **Dark mode:** an inline `<head>` script applies `localStorage.theme` before paint: `"dark"`, `"light"`, or anything else (`"system"`, missing) = `prefers-color-scheme`. The key is shared with the Filament admin, which writes the same values. `<x-darkmode-button />` sits in the desktop navbar and in the mobile header on every page. `darkMode_button.js` keeps every toggle in sync, saves the choice, follows OS changes while no explicit choice is saved, and picks up changes from other tabs (`storage` event).
 
@@ -112,7 +112,7 @@ World/
 │                                      scroll / visibility / reduced-motion input; loadLevel(), dispose()
 ├── levels/
 │   ├── Level.js                       base level: path + school of squids, onScroll/onResize, dispose()
-│   ├── PortfolioLevel.js BlogLevel.js config only (colors, waypoints)
+│   ├── HomeLevel.js PortfolioLevel.js BlogLevel.js config only (colors, waypoints, speed)
 │   └── index.js                       registry { id → Level } + levelFor({ id, pathname })
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
@@ -140,7 +140,9 @@ World/
 
 **Tentacles:** the `.glb` has no bones or animations, so the arms move in the vertex shader (`squidSwim.js`). After merging, `squidModel.js` gives every vertex an `aTentacle` attribute (weight 0 on the mantle/head → 1 at the arm tips, and its angle around the body axis), measured from `config.squids.model.tentacles.anchor` (where the arms leave the head) and `reach`. The level patches the shared material once (`onBeforeCompile`, one program for every level) and advances `uTime` in `tick()`. Each vehicle eases `vehicle.swim` (0..1) toward its speed; just before its mesh is drawn, `onBeforeRender` writes that and the squid's random phase into the shared uniforms (`material.uniformsNeedUpdate`). Idle squids wave their arms (`amplitude`); fast ones beat faster and stream the arms back (`trail`). Both are fractions of `model.length`; `tentacles: null` keeps the model rigid. Cones get no patch.
 
-**Add a level:** create `levels/HomeLevel.js` extending `Level` with `static id = "home"` and a `static config`, register it in `levels/index.js`, and render `<div id="scene-container" data-level="home">` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
+**Home level:** `HomeLevel` (data-level `home` on the home page, or a bare `/`, `/en`, `/es` path in `levelFor`): pink path in the open water right of the name, its own `narrowWaypoints` behind the title on phones, and the slowest school (`maxSpeed` 2.2; the base `Level` is 3, it was 5 before 2026-12-03).
+
+**Add a level:** create `levels/FooLevel.js` extending `Level` with `static id = "foo"` and a `static config`, register it in `levels/index.js`, and render `<x-three-canvas level="foo" />` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
 
 ## Legacy: Notion integration
 

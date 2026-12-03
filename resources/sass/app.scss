@@ -6,3 +6,29 @@
 
 // Bootstrap
 @import 'bootstrap/scss/bootstrap';
+
+// Drag handle over the 3D submarine (touch devices only; the canvas sits
+// behind the page and never receives touches).
+.submarine-handle {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    touch-action: none;
+    z-index: 1050;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+    }
+
+    @media (pointer: fine) {
+        display: none;
+    }
+}

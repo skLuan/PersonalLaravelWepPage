@@ -30,7 +30,7 @@ async function open(page, level) {
     return { cdp, errors };
 }
 
-for (const level of ['portfolio', 'blog']) {
+for (const level of ['portfolio', 'blog', 'home']) {
     test(`${level}: steady state with scroll and resize`, async ({ page }) => {
         const { cdp, errors } = await open(page, level);
         const before = await measure(page, cdp);
@@ -56,7 +56,7 @@ test('switching levels 20 times frees each level', async ({ page }) => {
         await page.evaluate(async (id) => {
             const { world, levels } = window.__3d;
             await world.loadLevel(levels[id]);
-        }, i % 2 ? 'portfolio' : 'blog');
+        }, ['portfolio', 'blog', 'home'][i % 3]);
         await page.waitForTimeout(100);
     }
 
