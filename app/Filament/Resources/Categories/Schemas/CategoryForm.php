@@ -38,6 +38,8 @@ class CategoryForm
                 Textarea::make('description')
                     ->rows(3)
                     ->columnSpanFull(),
+                PostForm::seoSection('Leave empty to use the name and description.')
+                    ->columnSpanFull(),
             ]);
     }
 }

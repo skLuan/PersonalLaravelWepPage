@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -74,5 +75,18 @@ class SeoTest extends TestCase
             $this->assertSame('https://schema.org', $data['@context']);
             $this->assertEqualsCanonicalizing($types, array_column($data['@graph'], '@type'));
         }
+    }
+
+    public function test_category_page_uses_seo_overrides_and_noindex(): void
+    {
+        $category = Category::factory()->create(['locale' => 'en', 'name' => 'Laravel']);
+        $category->seo()->create(['title' => 'Custom cat title', 'description' => 'Custom cat description', 'noindex' => true]);
+
+        $html = $this->get($category->url())->assertOk()->getContent();
+
+        $this->assertStringContainsString('Custom cat title', $html);
+        $this->assertStringContainsString('Custom cat description', $html);
+        $this->assertStringContainsString('content="noindex,follow"', $html);
+        $this->assertStringContainsString('CollectionPage', $html);
     }
 }

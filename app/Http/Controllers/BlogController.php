@@ -26,7 +26,7 @@ class BlogController extends Controller
 
     public function category(string $slug): View|RedirectResponse
     {
-        $category = Category::query()->locale()->where('slug', $slug)->first();
+        $category = Category::query()->locale()->where('slug', $slug)->with('seo')->first();
 
         if (! $category) {
             // A slug from another language: send to this language's version, if any.

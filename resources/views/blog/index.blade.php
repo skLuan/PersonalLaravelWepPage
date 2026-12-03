@@ -1,17 +1,40 @@
 @php
-    $canonical = $category ? $category->url() : route('blog.index');
+    $canonical = $category ? ($category->seo?->canonical_url ?: $category->url()) : route('blog.index');
     $alternates = $category
         ? collect(config('app.available_locales'))->mapWithKeys(fn ($l) => [$l => $category->translation($l)?->url()])->filter()->all()
         : collect(config('app.available_locales'))->mapWithKeys(fn ($l) => [$l => route('blog.index', ['locale' => $l])])->all();
     if ($posts->currentPage() > 1) {
         $canonical .= '?page='.$posts->currentPage();
     }
+    $schema = null;
+    if ($category) {
+        $schema = [
+            [
+                '@type' => 'CollectionPage',
+                'name' => $category->seo?->title ?: $category->name,
+                'description' => $category->seo?->description ?: $category->description,
+                'url' => $category->url(),
+                'inLanguage' => $category->locale,
+                'isPartOf' => ['@id' => rtrim(url('/'), '/').'/#website'],
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => __('blog.title'), 'item' => route('blog.index')],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => $category->name, 'item' => $category->url()],
+                ],
+            ],
+        ];
+    }
 @endphp
 @extends('layouts.app', [
-    'title' => $category ? $category->name . ' · ' . __('blog.title') : __('blog.title'),
-    'description' => $category?->description ?: __('blog.intro'),
+    'title' => $category ? ($category->seo?->title ?: $category->name . ' · ' . __('blog.title')) : __('blog.title'),
+    'description' => ($category?->seo?->description ?: $category?->description) ?: __('blog.intro'),
     'canonical' => $canonical,
     'alternates' => $alternates,
+    'image' => $category?->seo?->og_image,
+    'schema' => $schema,
+    'robots' => $category?->seo?->noindex ? 'noindex,follow' : null,
 ])
 @section('body_class', 'skl-paper')
 @section('full_bleed', true)

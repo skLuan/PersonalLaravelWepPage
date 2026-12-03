@@ -58,24 +58,7 @@ class PostForm
                                     ->columnSpanFull(),
                             ]),
 
-                        Section::make('SEO')
-                            ->description('Leave empty to use the title and excerpt.')
-                            ->relationship('seo')
-                            ->collapsible()
-                            ->schema([
-                                TextInput::make('title')
-                                    ->label('Meta title')
-                                    ->maxLength(70)
-                                    ->hint(fn (?string $state) => Str::length((string) $state).' / 60'),
-                                Textarea::make('description')
-                                    ->label('Meta description')
-                                    ->rows(2)
-                                    ->maxLength(320)
-                                    ->hint(fn (?string $state) => Str::length((string) $state).' / 160'),
-                                TextInput::make('focus_keyword'),
-                                TextInput::make('canonical_url')->url(),
-                                Toggle::make('noindex')->label('Hide from search engines (noindex)'),
-                            ]),
+                        self::seoSection(),
                     ]),
 
                 Group::make()
@@ -126,6 +109,29 @@ class PostForm
                                     ->maxLength(255),
                             ]),
                     ]),
+            ]);
+    }
+
+    /** Optional SEO overrides (seo relationship); shared by posts and categories. */
+    public static function seoSection(string $description = 'Leave empty to use the title and excerpt.'): Section
+    {
+        return Section::make('SEO')
+            ->description($description)
+            ->relationship('seo')
+            ->collapsible()
+            ->schema([
+                TextInput::make('title')
+                    ->label('Meta title')
+                    ->maxLength(70)
+                    ->hint(fn (?string $state) => Str::length((string) $state).' / 60'),
+                Textarea::make('description')
+                    ->label('Meta description')
+                    ->rows(2)
+                    ->maxLength(320)
+                    ->hint(fn (?string $state) => Str::length((string) $state).' / 160'),
+                TextInput::make('focus_keyword'),
+                TextInput::make('canonical_url')->url(),
+                Toggle::make('noindex')->label('Hide from search engines (noindex)'),
             ]);
     }
 

@@ -44,8 +44,18 @@ class SeoController extends Controller
             ];
         }
 
-        foreach (Category::query()->has('posts')->get() as $category) {
-            $entries[] = ['loc' => $category->url(), 'alternates' => []];
+        foreach (Category::query()->has('posts')->with('seo')->get() as $category) {
+            if ($category->seo?->noindex) {
+                continue;
+            }
+            $entries[] = [
+                'loc' => $category->url(),
+                'alternates' => $category->translations()
+                    ->filter(fn ($c) => $c->posts()->exists() && ! $c->seo?->noindex)
+                    ->push($category)
+                    ->mapWithKeys(fn ($c) => [$c->locale => $c->url()])
+                    ->all(),
+            ];
         }
 
         return response()
