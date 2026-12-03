@@ -178,6 +178,45 @@ describe('Squid model', () => {
         world.dispose();
     });
 
+    it('moves the tentacles: time advances, each squid draws with its own phase and swim', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(PortfolioLevel);
+        const [first, second] = level.vehicles;
+        const meshes = [first, second].map((v) => v._renderComponent);
+        expect(meshes[0].geometry.getAttribute('aTentacle')).toBeDefined();
+
+        // Freeze steering so the speeds stay what the test sets.
+        level.entityManager.update = () => {};
+        first.velocity.set(0, 0, first.maxSpeed);
+        second.velocity.set(0, 0, 0);
+        for (let i = 0; i < 60; i++) level.tick(1 / 60);
+        expect(level.swim.uTime.value).toBeCloseTo(1);
+        expect(first.swim).toBeGreaterThan(second.swim);
+
+        const drawn = [];
+        for (const mesh of meshes) {
+            mesh.material.uniformsNeedUpdate = false;
+            mesh.onBeforeRender(null, null, null, mesh.geometry, mesh.material);
+            expect(mesh.material.uniformsNeedUpdate).toBe(true);
+            drawn.push([level.swim.uPhase.value, level.swim.uSwim.value]);
+        }
+        expect(drawn[0][1]).toBe(first.swim);
+        expect(drawn[1][1]).toBe(second.swim);
+        expect(drawn[0][0]).not.toBe(drawn[1][0]);
+        world.dispose();
+    });
+
+    it('leaves cones rigid', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const world = makeWorld({ loadModel: () => Promise.reject(new Error('404')) });
+        const level = await world.loadLevel(PortfolioLevel);
+
+        expect(level.swim).toBeNull();
+        expect(() => level.tick(1 / 60)).not.toThrow();
+        expect(level.vehicles[0]._renderComponent.material.onBeforeCompile.toString()).not.toContain('aTentacle');
+        world.dispose();
+    });
+
     it('uses cones without loading anything when a level has no model', async () => {
         class ConeLevel extends PortfolioLevel {
             static id = 'cones';

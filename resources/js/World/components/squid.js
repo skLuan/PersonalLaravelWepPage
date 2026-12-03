@@ -11,9 +11,13 @@ function syncMatrix(entity, renderComponent) {
  * Geometry and material are shared by the whole school and owned by the level
  * (the .glb model from squidModel.js, or a cone if it didn't load).
  *
- * @returns {YUKA.Vehicle & { stateController: VehicleStateController }}
+ * With `swim` (the uniforms from squidSwim.js) the tentacles move: just
+ * before this mesh is drawn it writes its own phase and `vehicle.swim` (0..1,
+ * eased toward its speed by the level) into the shared uniforms.
+ *
+ * @returns {YUKA.Vehicle & { stateController: VehicleStateController, swim: number }}
  */
-function createSquid(geometry, material, { maxSpeed = 5 } = {}) {
+function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0 } = {}) {
     const mesh = new Mesh(geometry, material);
     mesh.name = "squid";
     // Yuka drives the transform: the mesh matrix is copied from the vehicle.
@@ -27,6 +31,16 @@ function createSquid(geometry, material, { maxSpeed = 5 } = {}) {
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 10;
     vehicle.stateController = new VehicleStateController(vehicle);
+    vehicle.swim = 0;
+
+    if (swim) {
+        mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, drawnMaterial) => {
+            swim.uPhase.value = phase;
+            swim.uSwim.value = vehicle.swim;
+            // The material is shared, so force the upload for this draw.
+            drawnMaterial.uniformsNeedUpdate = true;
+        };
+    }
 
     return vehicle;
 }

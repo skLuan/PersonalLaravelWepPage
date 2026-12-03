@@ -117,7 +117,8 @@ World/
 │   ├── camera.js scene.js lights.js   used by World
 │   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place
 │   ├── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
-│   └── squidModel.js                  loads the .glb, bakes its parts into one geometry (+ material)
+│   ├── squidModel.js                  loads the .glb, bakes its parts into one geometry (+ material)
+│   └── squidSwim.js                   tentacle weights (aTentacle) + vertex-shader patch for the swim motion
 └── systems/
     ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
     ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
@@ -135,6 +136,8 @@ World/
 **Camera:** top-down at `(0, level.config.camera.height, 0)` = `(0, 120, 0)`. Its `z` is `scrollY × 0.03`, so the scene "travels" with the page.
 
 **Squids:** a level creates 5 squids at random positions, sharing one geometry and one material. The model is `public/3d_meshes/giant-squid/source/squid_mini2.glb` (`config.squids.model`): 50 box meshes with one textured material. `squidModel.js` loads it once per level (GLTFLoader), applies each part's node transform, merges them into one `BufferGeometry` (one draw call per squid), centres it and scales its z length to `model.length` (6). The file is already oriented for Yuka (+z forward), so squids swim mantle-first with the tentacles trailing. If loading fails, or a level sets `model: null`, the level uses the old cone (`color`, `radius`, `height`) and logs a warning. The level frees the model's geometry, material and texture in `dispose()`; `World` takes a `loadModel` option so unit tests can pass a fake glTF. Each vehicle has its own copy of the level's waypoints (Yuka paths keep a per-path "current waypoint" index), and four behaviours created once: follow path, wander, separation and cohesion. Scrolling past `scatterScrollY` (500 px) switches every squid to "wander" (only wander active); scrolling back switches them to "follow". A level can define `narrowWaypoints` for viewports ≤ 500 px; on resize the path line and every vehicle switch together.
+
+**Tentacles:** the `.glb` has no bones or animations, so the arms move in the vertex shader (`squidSwim.js`). After merging, `squidModel.js` gives every vertex an `aTentacle` attribute (weight 0 on the mantle/head → 1 at the arm tips, and its angle around the body axis), measured from `config.squids.model.tentacles.anchor` (where the arms leave the head) and `reach`. The level patches the shared material once (`onBeforeCompile`, one program for every level) and advances `uTime` in `tick()`. Each vehicle eases `vehicle.swim` (0..1) toward its speed; just before its mesh is drawn, `onBeforeRender` writes that and the squid's random phase into the shared uniforms (`material.uniformsNeedUpdate`). Idle squids wave their arms (`amplitude`); fast ones beat faster and stream the arms back (`trail`). Both are fractions of `model.length`; `tentacles: null` keeps the model rigid. Cones get no patch.
 
 **Add a level:** create `levels/HomeLevel.js` extending `Level` with `static id = "home"` and a `static config`, register it in `levels/index.js`, and render `<div id="scene-container" data-level="home">` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
 

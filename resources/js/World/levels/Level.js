@@ -3,6 +3,7 @@ import * as YUKA from "yuka";
 import { PathCreator } from "../components/PathCreator.js";
 import { createSquid } from "../components/squid.js";
 import { disposeTexture, loadSquidModel } from "../components/squidModel.js";
+import { addSwimToMaterial } from "../components/squidSwim.js";
 
 /**
  * A level is what one page shows inside the shared World: its own objects,
@@ -32,7 +33,25 @@ class Level {
              * The squid model (see components/squidModel.js). `length` is in
              * world units along the swim direction. Set `model: null` for cones.
              */
-            model: { url: "/3d_meshes/giant-squid/source/squid_mini2.glb", length: 6, rotateY: 0 },
+            model: {
+                url: "/3d_meshes/giant-squid/source/squid_mini2.glb",
+                length: 6,
+                rotateY: 0,
+                /**
+                 * Tentacle motion (components/squidSwim.js), all as fractions
+                 * of `length`. `anchor` is where the arms leave the head (on the
+                 * body axis), `reach` the distance to the longest tip; both
+                 * measured from squid_mini2.glb. `amplitude` is the idle wave,
+                 * `trail` how far the arms stream back at full speed.
+                 * `null` keeps the model rigid.
+                 */
+                tentacles: {
+                    anchor: { x: -0.017, y: 0.012, z: -0.127 },
+                    reach: 0.6,
+                    amplitude: 0.07,
+                    trail: 0.12,
+                },
+            },
             // Fallback cone, used when there's no model or it fails to load.
             color: "#DC105F",
             radius: 1,
@@ -60,6 +79,8 @@ class Level {
         this.vehicles = [];
         this.disposables = [];
         this.path = null;
+        /** Tentacle uniforms (squidSwim.js), or null for cones / rigid models. */
+        this.swim = null;
     }
 
     async load() {
@@ -73,7 +94,11 @@ class Level {
         const { geometry, material } = await this.squidAsset();
 
         for (let i = 0; i < squids.count; i++) {
-            const vehicle = createSquid(geometry, material, { maxSpeed: squids.maxSpeed });
+            const vehicle = createSquid(geometry, material, {
+                maxSpeed: squids.maxSpeed,
+                swim: this.swim,
+                phase: 2 * Math.PI * Math.random(),
+            });
             vehicle.position.set(
                 MathUtils.randFloat(spawn.x[0], spawn.x[1]),
                 0,
@@ -98,6 +123,14 @@ class Level {
         if (squids.model?.url) {
             try {
                 const model = await loadSquidModel(squids.model.url, { ...squids.model, load: this.world.loadModel });
+                const { tentacles, length } = squids.model;
+                if (tentacles) {
+                    const amplitude = tentacles.amplitude * length;
+                    const trail = tentacles.trail * length;
+                    this.swim = addSwimToMaterial(model.material, { amplitude, trail });
+                    // The shader moves vertices past the rest shape; keep them out of frustum culling's way.
+                    model.geometry.boundingSphere.radius += amplitude + trail;
+                }
                 this.disposables.push(
                     model.geometry,
                     model.material,
@@ -123,6 +156,16 @@ class Level {
 
     tick(delta) {
         this.entityManager.update(delta);
+        if (!this.swim) return;
+
+        this.swim.uTime.value += delta;
+        // Ease each squid's swim (0..1) toward its speed, so the tentacles
+        // don't snap when steering changes. ~0.3 s to settle.
+        const ease = 1 - Math.exp(-delta * 4);
+        for (const vehicle of this.vehicles) {
+            const target = Math.min(vehicle.getSpeed() / vehicle.maxSpeed, 1);
+            vehicle.swim += (target - vehicle.swim) * ease;
+        }
     }
 
     onScroll(scrollY) {
@@ -148,6 +191,7 @@ class Level {
         this.disposables = [];
         this.entityManager.clear();
         this.vehicles = [];
+        this.swim = null;
         this.root.clear();
     }
 }

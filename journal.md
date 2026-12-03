@@ -29,6 +29,35 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-02: Squid tentacles move like they're in water
+
+**Branch:** `develop/frontend` (main checkout, not committed) · **Goal:** Luan asked for the model's tentacles to animate as if in water while the squids move.
+
+### Done
+- Read `squid_mini2.glb`'s JSON: 50 box nodes (UUID names), **no skins, bones or animations**. So the arms are bent in the vertex shader, no rig.
+- New `components/squidSwim.js`: `addTentacleAttribute()` (per-vertex `aTentacle` = weight 0 mantle → 1 tips, angle around the body axis) and `addSwimToMaterial()` (`onBeforeCompile` after `begin_vertex`, `customProgramCacheKey`). Travelling wave base → tip, radial open/close + sideways sway; with speed the beat gets faster and the arms stream back and close in.
+- `squidModel.js` takes a `tentacles` option. `Level.config.squids.model.tentacles` = anchor `{x: -0.017, y: 0.012, z: -0.127}`, reach 0.6 (measured from the .glb bounds: head ring at z ≈ 1.3 in file units, longest tip ~3.5 world units away), amplitude 0.07, trail 0.12 (fractions of `length`). Bounding sphere grown by the max offset so culling doesn't clip arms.
+- `Level.tick` advances `uTime` and eases each `vehicle.swim` toward speed/maxSpeed. `squid.js` sets `onBeforeRender` to write that squid's phase + swim into the shared uniforms (`uniformsNeedUpdate`). Cones are untouched.
+- Tests: `squidSwim.test.js` (new, 2), +1 in `squidModel.test.js`, +2 in `world.test.js`. Docs: architecture (Tentacles paragraph + tree), development (test list), plan (ticked).
+
+### ✅ Works (verified)
+- `docker compose run --rm --no-deps node npm test`: **47 passed**.
+- `npm run test:memory` in the Playwright 1.49.1 image: **6 passed**, 0 leftover buffers/textures/programs, no console errors (so the patched shader compiles in Chromium/SwiftShader).
+- Close-up screenshots of one squid (scratch Playwright script, top and side views, swim 0 and 1, several `uTime`s): arms wave, boxes stay joined, at swim 1 they trail back and close in.
+
+### ❌ Broken / not working
+- Nothing found.
+
+### ❔ Not verified
+- Not looked at in a real browser with a GPU, or on the real pages (`/es/portfolio`, `/es/blog`); only in the harness. The stack was stopped.
+- At the page's camera height (120) a squid is ~70 px, so the idle wave is subtle. 0.07 is a guess from stills; tune `amplitude` after watching it live.
+- Normals aren't recomputed after the deformation (assumed fine for small offsets on boxes).
+
+### Next
+- Luan watches it live and tunes `amplitude` / `trail`; commit.
+
+---
+
 ## 2026-12-01: Reading redesign of home, blog and post (Medium as the reference)
 
 **Branch:** `develop/blog` (main checkout, not committed) · **Goal:** Luan's brief: rework home, blog and blog post. Medium is the reading app Luan uses most.

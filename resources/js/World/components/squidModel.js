@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import LoaderManager from "../systems/LoaderManager.js";
+import { addTentacleAttribute } from "./squidSwim.js";
 
 /**
  * The squid model as one geometry + one material, shared by the whole school.
@@ -14,6 +15,8 @@ import LoaderManager from "../systems/LoaderManager.js";
  *
  * The geometry is centred and scaled so its length along z (Yuka's forward
  * axis) is `length`. `rotateY` turns it if the head points the wrong way.
+ * With `tentacles` ({ anchor, reach }, see squidSwim.js) every vertex also
+ * gets the weight the swim shader uses to move the arms.
  */
 
 /** @returns {Promise<{ scene: import('three').Object3D }>} */
@@ -23,7 +26,7 @@ function loadGLTF(url) {
 
 /**
  * @param {string} url
- * @param {{ length?: number, rotateY?: number, load?: (url: string) => Promise<{ scene: import('three').Object3D }> }} [options]
+ * @param {{ length?: number, rotateY?: number, tentacles?: object | null, load?: (url: string) => Promise<{ scene: import('three').Object3D }> }} [options]
  */
 async function loadSquidModel(url, { load = loadGLTF, ...options } = {}) {
     const gltf = await load(url);
@@ -34,7 +37,7 @@ async function loadSquidModel(url, { load = loadGLTF, ...options } = {}) {
  * @param {import('three').Object3D} scene
  * @returns {{ geometry: import('three').BufferGeometry, material: import('three').Material, textures: import('three').Texture[] }}
  */
-function modelFromScene(scene, { length = 5, rotateY = 0 } = {}) {
+function modelFromScene(scene, { length = 5, rotateY = 0, tentacles = null } = {}) {
     scene.updateMatrixWorld(true);
 
     const meshes = [];
@@ -60,6 +63,7 @@ function modelFromScene(scene, { length = 5, rotateY = 0 } = {}) {
     geometry.scale(scale, scale, scale);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
+    if (tentacles) addTentacleAttribute(geometry, { ...tentacles, length });
 
     return { geometry, material, textures: texturesOf(material) };
 }
