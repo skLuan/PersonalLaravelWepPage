@@ -29,6 +29,33 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08: Home on separate glass panes, work moved to branch `3d`
+
+**Branch:** `3d` (new, from local `main`) · **Goal:** Luan's desktop + mobile screenshots: break home's single glass sheet so the squids show more; keep the 3D work off `main` so a push doesn't deploy it.
+
+### Done
+- Branch `3d` created at `dec81fd` (it carries the two unpushed 3D commits `80caa32`, `dec81fd`). Local `main` moved back to `origin/main` (`46cde42`); nothing pushed.
+- `.skl-glass-card` in `app.css` (rounded-2xl + full border; used together with `.skl-glass`).
+- `home.blade.php`: no full-width sheet. The intro is a pane up to 46 rem wide (open water on its right on desktop); "Latest from the blog" heading and "All posts" sit on the open sea; each post is its own pane (`post-card` gets `$card`), 2–2.5 rem apart; the portfolio box is its own pane, aligned with the first post on desktop. Mobile: same panes with side margins and gaps.
+- `post-card`: new `$card` flag (glass pane, hover border pink/yellow); without it the blog list is unchanged.
+- Docs: architecture.md (Reading pages), CLAUDE.md (conventions), plan.md.
+
+### ✅ Works (verified)
+- `php artisan test`: **81 passed, 1 failed** (`SeoTest` sitemap, the known `short_open_tag` issue).
+- Playwright 1.49.1 (SwiftShader), `/en`, 1366×860 dark + light and 390×844 dark (two scroll depths): the panes render, squids and the sub are sharp in the gaps and blurred under the panes, no page errors, no horizontal overflow. Note for screenshots: rewriting `localhost:5174` with `page.route` breaks Vite's module imports (`ERR_BLOCKED_BY_CLIENT`); a TCP forward inside the container (localhost:5174 → node:5174, localhost:8080 → app:8000) works.
+
+### ❌ Broken / not working
+- Nothing new.
+
+### ❔ Not verified
+- `npm test` / `npm run test:memory` not run (no JS changed).
+- Real phone, real GPU.
+
+### Next
+- Decide whether blog index/category/search also get panes instead of the sheet.
+
+---
+
 ## 2026-12-07: Squids chase the pointer, the submarine loops the path
 
 **Branch:** `main` (uncommitted) · **Goal:** swap the roles: the school follows the mouse and circles it once it arrives; the submarine drives the path loop. "La comida está apagada": there is no food in the code (grep found none), so I read it as "no food mechanic"; nothing added.

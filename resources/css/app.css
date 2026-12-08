@@ -84,6 +84,10 @@
         backdrop-filter: blur(16px) saturate(140%);
         box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
     }
+    /* A floating pane of glass (home): open sea shows around and between them. */
+    .skl-glass-card {
+        @apply rounded-2xl border;
+    }
     @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
         .skl-glass {
             @apply bg-skl-white-true dark:bg-skl-abyss;
