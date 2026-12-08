@@ -85,14 +85,21 @@ describe('PathCreator', () => {
 });
 
 describe('VehicleStateController', () => {
+    const makeVehicle = (x = 0, z = 0) => {
+        const vehicle = new YUKA.Vehicle();
+        vehicle.maxSpeed = 3;
+        vehicle.position.set(x, 0, z);
+        return vehicle;
+    };
+
     it('never adds behaviors after construction', () => {
         const vehicle = new YUKA.Vehicle();
         const controller = new VehicleStateController(vehicle);
         const count = vehicle.steering.behaviors.length;
 
         for (let i = 0; i < 1000; i++) {
-            controller.setState(i % 2 ? 'follow' : 'wander');
-            controller.setWaypoints([{ x: i, y: 0, z: 0 }, { x: 0, y: 0, z: i }]);
+            controller.setState(i % 2 ? 'orbit' : 'wander');
+            controller.aim({ x: i, z: -i }, 1 / 60);
         }
 
         expect(vehicle.steering.behaviors).toHaveLength(count);
@@ -100,25 +107,66 @@ describe('VehicleStateController', () => {
 
     it('switches behaviors on and off by state', () => {
         const controller = new VehicleStateController(new YUKA.Vehicle());
-        const { followPath, separation, cohesion, wander } = controller.behaviors;
+        const { seek, separation, cohesion, wander } = controller.behaviors;
 
-        expect([followPath.active, separation.active, cohesion.active, wander.active]).toEqual([true, true, true, true]);
+        expect([seek.active, separation.active, cohesion.active, wander.active]).toEqual([true, true, true, true]);
         controller.setState('wander');
-        expect([followPath.active, separation.active, cohesion.active, wander.active]).toEqual([false, false, false, true]);
+        expect([seek.active, separation.active, cohesion.active, wander.active]).toEqual([false, false, false, true]);
         expect(() => controller.setState('fly')).toThrow();
     });
 
-    it('gives each vehicle its own path, so they keep separate progress', () => {
-        const points = [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }];
-        const a = new VehicleStateController(new YUKA.Vehicle());
-        const b = new VehicleStateController(new YUKA.Vehicle());
-        a.setWaypoints(points);
-        b.setWaypoints(points);
+    it('aims at the circle around the pointer, ahead of the squid', () => {
+        const controller = new VehicleStateController(makeVehicle(30, 0), { orbitRadius: 10, orbitDirection: 1 });
+        controller.aim({ x: 0, z: 0 }, 0);
+        const { x, z } = controller.seekTarget;
+        expect(Math.hypot(x, z)).toBeCloseTo(10); // on the circle
+        expect(z).toBeGreaterThan(0); // ahead in the orbit direction
 
-        a.path.advance();
+        const reverse = new VehicleStateController(makeVehicle(30, 0), { orbitRadius: 10, orbitDirection: -1 });
+        reverse.aim({ x: 0, z: 0 }, 0);
+        expect(reverse.seekTarget.z).toBeLessThan(0);
+    });
 
-        expect(a.path).not.toBe(b.path);
-        expect(a.path._index).toBe(1);
-        expect(b.path._index).toBe(0);
+    it('swims faster while chasing and calms down once close', () => {
+        const vehicle = makeVehicle(80, 0);
+        const controller = new VehicleStateController(vehicle, { orbitRadius: 10 });
+        for (let i = 0; i < 120; i++) controller.aim({ x: 0, z: 0 }, 1 / 60);
+        expect(vehicle.maxSpeed).toBeGreaterThan(4);
+
+        vehicle.position.set(10, 0, 0);
+        for (let i = 0; i < 600; i++) controller.aim({ x: 0, z: 0 }, 1 / 60);
+        expect(vehicle.maxSpeed).toBeCloseTo(3, 1);
+    });
+
+    it('chases the pointer, then circles it instead of crossing it', () => {
+        const manager = new YUKA.EntityManager();
+        const vehicle = makeVehicle(40, 0);
+        const controller = new VehicleStateController(vehicle, { orbitRadius: 10 });
+        // Only seek: wander/separation/cohesion add noise this test doesn't need.
+        for (const name of ['wander', 'separation', 'cohesion']) controller.behaviors[name].active = false;
+        manager.add(vehicle);
+
+        const step = () => {
+            controller.aim({ x: 0, z: 0 }, 1 / 60);
+            manager.update(1 / 60);
+        };
+        for (let i = 0; i < 60 * 40; i++) step(); // 40 s: arrived
+
+        let min = Infinity;
+        let max = 0;
+        let swept = 0;
+        let last = Math.atan2(vehicle.position.z, vehicle.position.x);
+        for (let i = 0; i < 60 * 30; i++) {
+            step();
+            const d = Math.hypot(vehicle.position.x, vehicle.position.z);
+            min = Math.min(min, d);
+            max = Math.max(max, d);
+            const angle = Math.atan2(vehicle.position.z, vehicle.position.x);
+            swept += Math.atan2(Math.sin(angle - last), Math.cos(angle - last));
+            last = angle;
+        }
+        expect(min).toBeGreaterThan(5);
+        expect(max).toBeLessThan(16);
+        expect(Math.abs(swept)).toBeGreaterThan(Math.PI * 2); // at least one full lap in 30 s
     });
 });

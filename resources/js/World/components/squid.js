@@ -17,7 +17,7 @@ function syncMatrix(entity, renderComponent) {
  *
  * @returns {YUKA.Vehicle & { stateController: VehicleStateController, swim: number }}
  */
-function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0 } = {}) {
+function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0, orbitRadius, orbitDirection } = {}) {
     const mesh = new Mesh(geometry, material);
     mesh.name = "squid";
     // Yuka drives the transform: the mesh matrix is copied from the vehicle.
@@ -30,7 +30,7 @@ function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0 
     // stayed at Yuka's default (100). Left as is to keep the same motion.
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 10;
-    vehicle.stateController = new VehicleStateController(vehicle);
+    vehicle.stateController = new VehicleStateController(vehicle, { orbitRadius, orbitDirection });
     vehicle.swim = 0;
 
     if (swim) {

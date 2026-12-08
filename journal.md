@@ -29,6 +29,33 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-07: Squids chase the pointer, the submarine loops the path
+
+**Branch:** `main` (uncommitted) · **Goal:** swap the roles: the school follows the mouse and circles it once it arrives; the submarine drives the path loop. "La comida está apagada": there is no food in the code (grep found none), so I read it as "no food mechanic"; nothing added.
+
+### Done
+- `systems/PointerTarget.js` (from the old `SubmarineController` input code, which is deleted): mouse / touch → world point on y = 0, parks upper-left until the first input.
+- `systems/SubmarinePatrol.js`: Yuka vehicle with follow-path (speed 2.5, maxForce 4, y = 8) that loops `level.path`; copies position, yaw, bank and propeller spin onto the mesh. `Level.load()` and `onResize()` give it the waypoints.
+- `VehicleStateController`: states now `orbit` / `wander`; the follow-path behaviour and per-vehicle path are gone. `aim(point, delta)` seeks a spot on a circle around the pointer, 0.9 rad ahead (spiral in, then lap); 1.7× faster while farther than 2 radii. `Level.config.squids.orbit = { radius: [8, 14], direction: 1 }`.
+- `World`: `world.pointer` (new) + `world.submarine` (now the patrol); updatables `[pointer, level, submarine]`.
+- Tests: `levels.test.js` (aim geometry, chase speed, a lone squid circles at radius 5–16 for ≥ 1 lap), `submarine.test.js` (renamed; PointerTarget + SubmarinePatrol), `world.test.js` adjusted. Docs: architecture.md.
+
+### ✅ Works (verified)
+- `docker compose run --rm node npm test`: **60 passed** (jsdom `getContext` warnings are pre-existing).
+
+### ❌ Broken / not working
+- `npm test` on the Windows host fails at startup (`lstat 'C:\C:'`, vitest path handling); it runs fine in the node container.
+
+### ❔ Not verified
+- `npm run test:memory`: Playwright's Chromium isn't installed in the node container, so all 7 specs failed to launch. Not run.
+- Not looked at in a browser: the feel of the orbit (radius 8–14, chase 1.7×, sub speed 2.5) and how it reads on home/blog over the glass sheet. Tune in `Level.js`, `VehicleStateController.js`, `SubmarinePatrol.js`.
+- Before the first mouse move the school circles the parking spot (upper-left), not the old path.
+
+### Next
+- Look at it live and tune; decide if the pointer-less rest spot should differ per level.
+
+---
+
 ## 2026-12-03 (3): Glass over the sea, darker dark mode, home level, slower school
 
 **Branch:** `feature/submarine` (main checkout, on top of the uncommitted submarine work; nothing committed) · **Goal:** Luan's screenshots: darker background; the post list as glass so the squids and the sub show through, legibility first; the same on home with its own level; slower motion.

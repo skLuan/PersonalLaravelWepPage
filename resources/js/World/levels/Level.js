@@ -53,6 +53,12 @@ class Level {
                     trail: 0.12,
                 },
             },
+            /**
+             * The school chases the pointer and circles it. `radius` is the
+             * [min, max] distance each squid keeps (random per squid, so the
+             * ring has some depth); `direction` 1 = clockwise on screen, -1 = not.
+             */
+            orbit: { radius: [8, 14], direction: 1 },
             // Fallback cone, used when there's no model or it fails to load.
             color: "#DC105F",
             radius: 1,
@@ -97,6 +103,8 @@ class Level {
         for (let i = 0; i < squids.count; i++) {
             const vehicle = createSquid(geometry, material, {
                 maxSpeed: squids.maxSpeed,
+                orbitRadius: MathUtils.randFloat(squids.orbit.radius[0], squids.orbit.radius[1]),
+                orbitDirection: squids.orbit.direction,
                 swim: this.swim,
                 phase: 2 * Math.PI * Math.random(),
             });
@@ -106,12 +114,12 @@ class Level {
                 MathUtils.randFloat(spawn.z[0], spawn.z[1])
             );
             vehicle.rotation.fromEuler(0, 2 * Math.PI * Math.random(), 0);
-            vehicle.stateController.setWaypoints(this.path.waypoints);
             this.entityManager.add(vehicle);
             this.vehicles.push(vehicle);
             this.root.add(vehicle._renderComponent);
         }
 
+        this.world.submarine?.setWaypoints(this.path.waypoints);
         this.world.scene.add(this.root);
     }
 
@@ -156,6 +164,10 @@ class Level {
     }
 
     tick(delta) {
+        const pointer = this.world.pointer?.target;
+        if (pointer) {
+            for (const vehicle of this.vehicles) vehicle.stateController.aim(pointer, delta);
+        }
         this.entityManager.update(delta);
         if (!this.swim) return;
 
@@ -170,7 +182,7 @@ class Level {
     }
 
     onScroll(scrollY) {
-        const state = scrollY > this.config.scatterScrollY ? "wander" : "follow";
+        const state = scrollY > this.config.scatterScrollY ? "wander" : "orbit";
         for (const vehicle of this.vehicles) {
             vehicle.stateController.setState(state);
         }
@@ -181,9 +193,7 @@ class Level {
         if (next === this.currentWaypointsSource) return;
         this.currentWaypointsSource = next;
         this.path.setWaypoints(next);
-        for (const vehicle of this.vehicles) {
-            vehicle.stateController.setWaypoints(this.path.waypoints);
-        }
+        this.world.submarine?.setWaypoints(this.path.waypoints);
     }
 
     dispose() {

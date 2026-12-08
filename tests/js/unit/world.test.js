@@ -112,7 +112,7 @@ describe('Level switching', () => {
             expect(previous.root.parent).toBeNull();
             expect(previous.entityManager.entities).toHaveLength(0);
             expect(world.scene.children).toHaveLength(baseChildren);
-            expect(world.loop.updatables).toEqual([world.level, world.submarine]);
+            expect(world.loop.updatables).toEqual([world.pointer, world.level, world.submarine]);
         }
         world.dispose();
     });
@@ -242,14 +242,14 @@ describe('Scroll', () => {
 
         setScrollY(200);
         expect(world.camera.position.z).toBeCloseTo(200 * scrollFactor);
-        expect(states()).toEqual(['follow']);
+        expect(states()).toEqual(['orbit']);
 
         setScrollY(level.config.scatterScrollY + 1);
         expect(states()).toEqual(['wander']);
 
         setScrollY(0);
         expect(world.camera.position.z).toBe(0);
-        expect(states()).toEqual(['follow']);
+        expect(states()).toEqual(['orbit']);
         world.dispose();
     });
 
@@ -293,7 +293,7 @@ describe('Resize', () => {
         await nextFrame();
     }
 
-    it('switches path and squid waypoints together, reusing the GPU buffer', async () => {
+    it('switches the path line and the submarine loop together, reusing the GPU buffer', async () => {
         await resizeTo(1280);
         const world = makeWorld();
         const level = await world.loadLevel(ResponsiveLevel);
@@ -304,10 +304,9 @@ describe('Resize', () => {
         await resizeTo(400);
 
         expect(level.path.waypoints).toEqual(ResponsiveLevel.config.narrowWaypoints);
-        for (const vehicle of level.vehicles) {
-            const points = vehicle.stateController.path._waypoints.map(({ x, y, z }) => ({ x, y, z }));
-            expect(points).toEqual(ResponsiveLevel.config.narrowWaypoints);
-        }
+        expect(world.submarine.path._waypoints.map(({ x, y, z }) => ({ x, y, z }))).toEqual(
+            ResponsiveLevel.config.narrowWaypoints
+        );
         expect(level.path.geometry.getAttribute('position')).toBe(attribute);
         expect(Array.from(attribute.array)).toEqual([0, 0, 0, 2, 0, 0, 2, 0, 2]);
         expect(geometryDisposed).toBe(false);
