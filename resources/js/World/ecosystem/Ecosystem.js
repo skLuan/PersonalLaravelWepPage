@@ -199,10 +199,28 @@ class Ecosystem {
             life: Infinity,
             strikes: 0,
             ...overrides,
+            /** Keys set for this source only; refreshSources() leaves them alone. */
+            own: Object.keys(overrides),
         };
         source.amount = overrides.amount ?? source.capacity;
         this.sources.push(source);
         return source;
+    }
+
+    /**
+     * Re-read every source's numbers from the config (after the rules changed,
+     * e.g. from the lab panel), except the ones a source set for itself.
+     */
+    refreshSources() {
+        const keys = ["capacity", "regen", "emit", "reach", "catchChance", "fillsTo"];
+        for (const source of this.sources) {
+            const base = this.config.sources[source.kind];
+            for (const key of keys) {
+                if (source.own.includes(key) || base[key] === undefined) continue;
+                source[key] = base[key];
+            }
+            source.amount = Math.min(source.amount, source.capacity);
+        }
     }
 
     removeSource(source) {

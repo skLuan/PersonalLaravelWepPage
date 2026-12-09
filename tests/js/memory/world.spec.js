@@ -30,7 +30,7 @@ async function open(page, level) {
     return { cdp, errors };
 }
 
-for (const level of ['portfolio', 'blog', 'home']) {
+for (const level of ['portfolio', 'blog', 'home', 'lab']) {
     test(`${level}: steady state with scroll and resize`, async ({ page }) => {
         const { cdp, errors } = await open(page, level);
         const before = await measure(page, cdp);

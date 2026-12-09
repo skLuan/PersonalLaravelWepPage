@@ -29,6 +29,33 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08 (5): E0, the ecosystem simulation + lab
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: start E0 (simulation, calibrate by running it). Portfolio untouched: new work goes into its own level and link.
+
+### Done
+- `resources/js/World/ecosystem/`: `Ecosystem.js` (rules, `ECOSYSTEM_CONFIG`), `headless.js` (`moveSquids`, `runHeadless`), `random.js` (mulberry32). Rules as in docs/ecosystem.md; two calibrations made while probing: the avatar's plankton is a **snack** (fills a squid only to 0.45; with a full meal nobody was ever hungry), and `rejoinDistance` (40) is larger than the leash (35) so squids at the school's own plants don't flip lost/found.
+- `npm run calibrate` (`tests/js/calibrate-ecosystem.mjs`): table of 5/10 squids × avatar only / two plants / + predators / slow scroll / fast scroll.
+- `LabLevel` (`/{locale}/lab`, local/testing only, `noindex`): the sim drives 10 squid slots (dead hidden), placeholder dots per source kind (`sourceMarkers.js`, InstancedMesh), DOM panel (`ecosystemPanel.js`: stats, hunger bars, sliders, 0/1/4/16×, seed, restart, max alive), sub pellets paused while loaded, `window.__lab` for the console. `Level.updateSwim()` extracted from `tick()` (no behaviour change).
+- Bug found and fixed in the browser: sources copied their numbers at creation, so the sliders didn't reach them → `eco.refreshSources()`.
+- Tests: `ecosystem.test.js` (12), `lab.test.js` (5), `LabPageTest.php`, memory spec covers `lab`. Docs: architecture (tree, lab, route), development (calibrate), CLAUDE.md, plan (E0 ticked, E0b calibrate added).
+
+### ✅ Works (verified)
+- `npm test`: **10 files passed**. `npm run test:memory` (Playwright 1.49.1 container): **8 passed**, lab steady state 0 GL objects / 0 listeners left, +0.27 MB heap.
+- `php artisan test` (one-off container, `testing` DB): **87 passed, 1 failed** = the known sitemap bug.
+- In the built-in browser at `http://localhost:8091/en/lab` (throwaway container `luane-eco-app` serving this worktree with `npm run build` assets): squids follow the yellow-white avatar dot, cyan plants / red lures / pale drift visible, panel updates, 16× works. At 16× for ~170 s: one squid foraging at the only plant inside the leash (0.69 food, under `minAmount` 0.8), the rest snacking at the avatar — the rules as written.
+- First calibration table (1200 s, seed 1): 5 squids lose nobody except 1 caught in "fast scroll"; 10 squids lose 3–7 depending on the scenario.
+
+### ❔ Not verified
+- Real GPU, phones/touch, the dark/light theme of the panel (it is always dark).
+- Whether the numbers *feel* right: that is E0b, with Luan.
+
+### Next
+- E0b: Luan plays the lab and we set targets; then E1/E2 (theme + day/night).
+- Stop the container when done: `docker rm -f luane-eco-app`.
+
+---
+
 ## 2026-12-08 (4): More ecosystem decisions
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** record Luan's answers to the open questions (docs only).

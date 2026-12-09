@@ -36,6 +36,7 @@ docker compose exec app php artisan test               # uses the `testing` DB (
 docker compose exec app php artisan route:list --except-vendor
 docker compose exec app composer …                     # composer runs INSIDE: vendor/ is a named volume
 docker compose run --rm node npm run build             # production assets -> public/build (gitignored)
+npm run calibrate                                      # ecosystem rules, headless table (docs/ecosystem.md)
 docker compose logs -f app node
 ```
 
@@ -57,6 +58,7 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 | Layout | `resources/views/layouts/app.blade.php`. Every page extends it. It loads GA + Clarity |
 | Components | Classes in `app/View/Components/`, Blade in `resources/views/components/` |
 | 3D entry | `resources/js/3dMain.js`. Lazy-loads the engine, creates one `World`, loads the level from `data-level` or the URL path |
+| Ecosystem | `resources/js/World/ecosystem/` (rules, no three.js; design in `docs/ecosystem.md`), lab level `levels/LabLevel.js` at `/{locale}/lab` |
 | 3D engine | `resources/js/World/` → `World.js` (the "meta game": renderer, camera, loop, input), `levels/` (`Level` base, `PortfolioLevel`, `BlogLevel`, registry), `components/` (`PathCreator`, `squid`, …), `systems/` (`Loop`, `Resizer`, `VehicleStateController`, …) |
 | JS tests | `tests/js/unit` (Vitest, `npm test`: global UI modules + 3D engine), `tests/js/memory` (Playwright memory tests, `npm run test:memory`), harness page `tests/js/harness/world`. Both run in CI (`tests.yml`) |
 | Styles | `resources/css/app.css`, theme tokens in `tailwind.config.js` |
@@ -67,7 +69,7 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 - **Dark mode:** the `dark` class on `<html>`. `localStorage.theme` is `"light"`, `"dark"`, or `"system"`/missing (follow the OS); the key is shared with the Filament admin. The inline script in the layout applies it before paint and `resources/js/darkMode_button.js` (`isDark()`) must use the same rule. `<x-darkmode-button />` (navbar + mobile menu) can appear any number of times. Both themes must stay readable: on the dark `bg-skl-black-90` boxes, set `text-skl-white` explicitly (the body text is black in light mode).
 - **Strings:** never hard-code UI text. Add it to **both** `resources/lang/en/*.php` and `resources/lang/es/*.php`. Files use flat dotted keys (`'nav.home' => ...`), read with `__('messages.nav.home')`.
 - **3D:** page-specific content lives in a **level** (`World/levels/`), never in `World`. A level puts its objects under `this.root`, pushes anything with `dispose()` to `this.disposables`, updates them in `tick(delta)`, and registers DOM listeners with `{ signal: this.world.events.signal }`. Don't create objects or listeners per frame or per resize/scroll event. Yuka-driven meshes set `matrixAutoUpdate = false` and sync from `entity.worldMatrix`. `npm test` + `npm run test:memory` must pass (they catch leaked WebGL objects and listeners). `?debug3d` shows helpers.
-- **3D bundle:** `3dMain.js` is only included on routes named `home`, `home.fallback`, `portfolio*` or `blog.*` (see the layout). Pages that want the canvas also render `<x-three-canvas />`.
+- **3D bundle:** `3dMain.js` is only included on routes named `home`, `home.fallback`, `portfolio*`, `blog.*` or `lab` (see the layout). `/{locale}/lab` (the ecosystem lab) exists only in `local`/`testing`. Pages that want the canvas also render `<x-three-canvas />`.
 - **Commits:** conventional commits (`feat(i18n): …`, `fix(...)`, `docs: …`). The active branch is `develop/blog`; PRs target `main`.
 - Existing code comments are often in Spanish. Either language is fine; keep new comments short.
 

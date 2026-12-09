@@ -37,6 +37,7 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 | `/blog/{slug}`, `/blog/category/{slug}` | closures | 301 to the post/category in its own language (keeps old binshops links working). |
 | `/admin/*` | Filament | Login at `/admin/login`. `User::canAccessPanel()` = `is_admin`. Resources: posts, categories, projects (route key `slug`), skills. |
 | `/privacy-policy`, `/{locale}/privacy-policy` | closure | Plus redirects from `/privacy`, `/pp`, `/policy`, and several typo URLs. |
+| `/{locale}/lab` (`lab`) | `Route::view` → `lab` | **Local and testing only** (registered only when `APP_ENV` is `local`/`testing`, so production's `route:cache` never has it). The ecosystem lab, `noindex`. |
 | `/robots.txt`, `/sitemap.xml` | `SeoController` | Generated (the static `public/robots.txt` was deleted). The sitemap lists the static pages and blog index per locale, published posts and categories, with `xhtml:link` hreflang alternates. `<head>` tags come from `<x-seo>` (`app/View/Components/Seo.php`); pages override description/canonical/alternates/image/`ogType`/robots through `@extends('layouts.app', [...])`. It also emits one JSON-LD `@graph` (WebSite + Person from `config/site.php` + the page nodes; pages pass `schema` to replace the default `WebPage`). |
 | `/locale/{locale}` | closure | Saves the locale in the session and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
 | `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. After login → `/admin`. There is no Breeze `/dashboard` or `/profile` (removed 2026-11-30); the account page is Filament's `/admin/profile`. |
@@ -114,6 +115,7 @@ World/
 │   ├── Level.js                       base level: path + school of squids, onScroll/onResize, dispose()
 │   ├── HomeLevel.js BlogLevel.js      config only (colors, waypoints, speed)
 │   ├── PortfolioLevel.js              "Ping": abyss field + sonar + depth driver (see Portfolio level)
+│   ├── LabLevel.js                    the ecosystem lab (/lab): the simulation drives 10 squid slots + calibration panel
 │   └── index.js                       registry { id → Level } + levelFor({ id, pathname })
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
@@ -122,7 +124,12 @@ World/
 │   ├── squidModel.js                  loads the .glb, bakes its parts into one geometry (+ material)
 │   ├── squidSwim.js                   tentacle weights (aTentacle) + vertex-shader patch for the swim motion (+ uGlow)
 │   ├── abyssField.js                  one Points cloud: plankton → stars → pixel grid by uDepth, lit by pings
-│   └── sonar.js                       pooled flat rings: emit(x,z), tick, glowAt(x,z)
+│   ├── sonar.js                       pooled flat rings: emit(x,z), tick, glowAt(x,z)
+│   └── sourceMarkers.js               placeholder dots for food sources: one InstancedMesh per kind
+├── ecosystem/                         the ecosystem's rules, no three.js (docs/ecosystem.md)
+│   ├── Ecosystem.js                   sources, hunger, school choice, foraging, predators, deaths, hatch; ECOSYSTEM_CONFIG
+│   ├── headless.js                    moveSquids() + runHeadless(): runs without WebGL (tests, `npm run calibrate`)
+│   └── random.js                      seeded RNG (mulberry32)
 └── systems/
     ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
     ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
@@ -131,10 +138,13 @@ World/
     ├── PointerTarget.js               mouse / touch point projected onto the y = 0 plane (what the squids chase)
     ├── SubmarinePatrol.js             the submarine: a Yuka vehicle looping the level path
     ├── FoodDropper.js                 pellets the patrolling sub drops (every 3 s); squids go for them
+    ├── ecosystemPanel.js              the lab's DOM panel: stats, hunger bars, rule sliders, time scale, seed
     ├── helpers.js                     grid + axes (only with ?debug3d)
     ├── LoaderManager.js               shared THREE.LoadingManager (used by squidModel.js)
     └── coordenatesSettler.js          not used yet (kept for DOM-driven paths, Phase 2)
 ```
+
+**Ecosystem lab (E0):** `Ecosystem` (`ecosystem/Ecosystem.js`) holds the rules of [ecosystem.md](ecosystem.md) with no rendering and a seeded RNG, so a run can be replayed and tested. A level feeds it the avatar (the pointer target), the visible rect of the y = 0 plane and the squids' real positions, calls `step(dt)`, and gets back events (`starved`, `caught`, `lost`, `found`, `born`, `cycleEnd`, `hatch`) and, per squid, a `target` and a `speed`. `LabLevel` is the only user so far: it creates all 10 squid slots once (dead ones hidden and `active = false`), steers each live one with `stateController.setFood(target, { speedBoost: speed })`, splits big deltas into ≤ 50 ms substeps (time scale up to 16×), pauses the sub's pellets while loaded, and shows the sources with `sourceMarkers.js` (plant cyan, predator red, drift pale, avatar yellow-white). The panel's sliders write into `eco.config` and call `eco.refreshSources()`; `window.__lab` exposes the level in the console. `npm run calibrate` prints a headless table (5/10 squids × five scenarios). Home, blog and portfolio don't use the sim yet.
 
 **Lifecycle:** `new World(container)` → `await world.loadLevel(PortfolioLevel)` → `world.start()`. `loadLevel()` disposes the current level first. `world.dispose()` unloads the level, removes every DOM listener (they all share one `AbortController`), disposes geometries and materials, and calls `renderer.dispose()` + `forceContextLoss()`. All of this is covered by the memory tests (see [development.md](development.md#javascript-tests)).
 

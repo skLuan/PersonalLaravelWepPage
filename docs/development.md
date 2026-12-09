@@ -154,6 +154,11 @@ docker run --rm --init --ipc=host -v "$PWD:/var/www" -v luane_node_modules:/var/
 
 # look at the harness yourself: http://localhost:5175/world/?level=blog&debug3d
 npm run harness   # inside a container that publishes port 5175, with VITE_IN_DOCKER=1
+
+# ecosystem calibration (docs/ecosystem.md): a headless table, no browser needed
+npm run calibrate              # 1200 simulated seconds, seed 1
+npm run calibrate -- 2400 7    # seconds, seed
+# …and the live lab page (local only): http://localhost:8080/en/lab
 ```
 
 - **Unit, global UI** (`tests/js/unit/ui.test.js`): `darkMode_button.js` and `menu_buton.js` import without errors on a page that lacks their elements (otherwise `Alpine.start()` never runs), the dark-mode toggle, the mobile menu and back-to-top.

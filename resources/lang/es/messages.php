@@ -57,4 +57,6 @@ return [
     'loading' => 'Cargando...',
     'error' => 'Error',
     'success' => 'Éxito',
+    'lab.title' => 'Laboratorio del ecosistema',
+    'lab.hint' => 'Mueve el puntero: eres la luz. Haz scroll para llevar el cardumen por la página. El panel de abajo a la izquierda cambia las reglas en vivo.',
 ];

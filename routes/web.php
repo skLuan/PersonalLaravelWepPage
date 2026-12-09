@@ -68,6 +68,12 @@ Route::prefix('{locale}')
         Route::get('/privacy-policy', function () {
             return view('privacy-policy');
         })->name('privacy-policy');
+
+        // Ecosystem lab (docs/ecosystem.md): calibration page. Local and testing
+        // only, so production's route:cache never sees it.
+        if (app()->environment(['local', 'testing'])) {
+            Route::view('/lab', 'lab')->name('lab');
+        }
     });
 
 Route::middleware(['setlocale'])->group(function () {

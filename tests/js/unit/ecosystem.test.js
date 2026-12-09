@@ -165,6 +165,20 @@ describe('Ecosystem', () => {
         expect(eco.sources.some((s) => ids.has(s.id))).toBe(false); // the first ones are gone
     });
 
+    it('refreshes sources from changed rules, but keeps what a source set itself', () => {
+        const eco = new Ecosystem();
+        const plain = eco.addSource({ kind: 'plant', x: 0, z: 0 });
+        const special = eco.addSource({ kind: 'plant', x: 5, z: 0, regen: 0.5 });
+        eco.config.sources.plant.regen = 0.2;
+        eco.config.sources.plant.capacity = 2;
+        eco.config.sources.avatar.emit = 0;
+        eco.refreshSources();
+        expect(plain.regen).toBe(0.2);
+        expect(special.regen).toBe(0.5);
+        expect(plain.amount).toBeLessThanOrEqual(2);
+        expect(eco.avatar.emit).toBe(0);
+    });
+
     it('rejects unknown source kinds and never removes the avatar', () => {
         const eco = new Ecosystem();
         expect(() => eco.addSource({ kind: 'whale', x: 0, z: 0 })).toThrow(/whale/);

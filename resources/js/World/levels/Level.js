@@ -177,6 +177,11 @@ class Level {
             for (const vehicle of this.vehicles) vehicle.stateController.aim(pointer, delta);
         }
         this.entityManager.update(delta);
+        this.updateSwim(delta);
+    }
+
+    /** Tentacles: advance the shader clock and ease each squid's swim toward its speed. */
+    updateSwim(delta) {
         if (!this.swim) return;
 
         this.swim.uTime.value += delta;
