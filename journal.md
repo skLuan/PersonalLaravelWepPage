@@ -29,6 +29,37 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08 (3): Ecosystem design + consolidating the 3D branches
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` (worktree, from `3d`) · **Goal:** Luan: talk through the next 3D stage (an indirectly-played ecosystem), write the decisions down, and consolidate the parallel 3D work first.
+
+### Done
+- Fast-forwarded to `3d` (`91166d0`). Brought in, as two commits, the uncommitted work of two other worktrees (their folders were left untouched):
+  - **Ping portfolio** (`portfolio-interactive-ocean-space`, session idle, its entry below): applied with 3-way merge. On `3d` the sub patrols and the squids orbit the pointer, so `config.submarinePark` became `config.pointerPark` → `PointerTarget.parkSpot`, and `PortfolioLevel` now shifts the sub's patrol path with the camera (the squids' per-vehicle paths no longer exist). Its test checks `orbit` instead of `follow`.
+  - **Submarine food** (Kilo worktree `implement-squid-food-mechanic-and-halo-movement`, last touched 2026-12-03): `FoodDropper` + `Level.feed()` + `VehicleStateController.setFood()`, rewritten on top of the orbit (food overrides orbit/wander; `aim()` leaves a feeding squid alone). First pellet now drops on the first tick. Also its Vitest Windows fix (`fileURLToPath`). Left out: the halo that flashed ahead to the pointer.
+- New `docs/ecosystem.md` (game design "La Fosa"), plan Phase 2b (E0–E14), architecture updated (food, `pointerPark`).
+- Medium check (web search): writers can import a CSV/TXT list and export existing lists; new subscribers' emails are no longer shared; no public API found.
+
+### ✅ Works (verified)
+- `npm test` (Node 22 on Windows): **8 files passed**, 86 tests.
+- `npm run test:memory` in `mcr.microsoft.com/playwright:v1.49.1-noble` (fresh `npm ci` in an anonymous volume): **7 passed**. The first run failed with +3 WebGL buffers on all three steady-state tests: the pellet geometry uploaded with the first drop at 3 s, after the baseline. Dropping on the first tick fixed it.
+- `php artisan test` in a one-off `luane-app:dev` container on this worktree (vendor volume `luane_vendor`, DB forced to `testing` by `phpunit.xml`): **86 passed, 1 failed** = the known sitemap `short_open_tag` bug.
+
+### ❌ Broken / not working
+- Sitemap test, pre-existing (plan Phase 2).
+
+### ❔ Not verified
+- Nothing looked at in a browser: how the food from the patrolling sub mixes with the pointer orbit (squids leave the pointer for pellets within 70 units, 2.5× faster), and Ping on top of `3d`'s orbit. Tune in `Level.config.food` / `FoodDropper.js`.
+- `.env` was copied from the main checkout into this worktree (gitignored) to run the PHP tests.
+- The other two worktrees still hold their uncommitted copies; they were not cleaned up.
+
+### Next
+- Luan reviews the consolidated branch live, then merges it into `3d` (or replaces `3d` with it).
+- Start Phase 2b with E0 (simulation core) + E1/E2 (theme and day/night).
+
+---
+
+
 ## 2026-12-08 (2): Glass panes on blog index, category and search
 
 **Branch:** `3d` · **Goal:** Luan: same panes as home on the blog lists.
