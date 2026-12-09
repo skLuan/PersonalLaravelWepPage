@@ -32,6 +32,8 @@ class PointerTarget {
         this.onChange = onChange;
 
         this.screen = null; // { x, y } client coordinates of the target
+        /** Held: input is ignored and the target stays at its spot on screen (lab decoupler). */
+        this.held = false;
         this.target = new Vector3(0, 0, 0); // world point; read by the level
         this.touched = false;
         /** Where it rests before any input; a level may move it (config.pointerPark). */
@@ -72,6 +74,7 @@ class PointerTarget {
 
     /** Aim at a point on screen (client coordinates). */
     setScreenTarget(x, y) {
+        if (this.held) return;
         this.touched = true;
         this.#aim(x, y);
     }

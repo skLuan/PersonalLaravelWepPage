@@ -14,7 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
     container.remove();
-    document.querySelectorAll('.ecosystem-panel, .ecosystem-labels').forEach((el) => el.remove());
+    document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen').forEach((el) => el.remove());
 });
 
 const makeWorld = () => new World(container, { createRenderer: createFakeRenderer, loadModel: loadFakeModel });
@@ -73,15 +73,81 @@ describe('LabLevel', () => {
         world.dispose();
     });
 
-    it('pauses the sub pellets while loaded and restores them after', async () => {
+    it('feeds the sub pellets into the sim: a squid eats one, the pellet goes', async () => {
         const world = makeWorld();
-        const interval = world.food.config.interval;
         const level = await world.loadLevel(LabLevel);
-        expect(world.food.config.interval).toBe(0);
         expect(window.__lab).toBe(level);
+        const [squid] = level.eco.alive;
+        squid.hunger = 0.4; // below seekBelow: a snack is welcome
+        const pellet = world.food.drop();
+        pellet.position.set(squid.x + 3, 0, squid.z);
+        level.tick(1 / 30);
+        const source = level.eco.sources.find((s) => s.kind === 'pellet');
+        expect(source).toBeDefined();
+        for (let i = 0; i < 300 && pellet.fading === null; i++) level.tick(1 / 30);
+        expect(pellet.fading).not.toBeNull(); // eaten in the world too
+        level.tick(1 / 30);
+        expect(level.eco.sources.some((s) => s.kind === 'pellet')).toBe(false);
         world.unloadLevel();
-        expect(world.food.config.interval).toBe(interval);
         expect(window.__lab).toBeUndefined();
+        world.dispose();
+    });
+
+    it('draws plankton on the plants, as much as they hold, from fixed pools', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        const cloud = level.ecosystem.clouds.plant;
+        const children = level.root.children.length;
+        for (let i = 0; i < 90; i++) level.tick(1 / 30);
+        expect(cloud.alive).toBeGreaterThan(20);
+        expect(level.root.children.length).toBe(children);
+        for (const plant of level.eco.sources.filter((s) => s.kind === 'plant')) plant.amount = 0;
+        level.eco.config.sources.plant.regen = 0;
+        level.eco.refreshSources();
+        for (let i = 0; i < 300; i++) level.tick(1 / 30);
+        expect(cloud.alive).toBe(0); // empty plants: their plankton fades out
+        world.dispose();
+    });
+
+    it('keeps plants and predators inside a phone-wide view', async () => {
+        const world = makeWorld();
+        world.camera.aspect = 390 / 844;
+        const level = await world.loadLevel(LabLevel);
+        const { minX, maxX } = level.ecosystem.viewRect();
+        for (const source of level.eco.sources.filter((s) => s.kind === 'plant' || s.kind === 'predator')) {
+            expect(source.x).toBeGreaterThan(minX);
+            expect(source.x).toBeLessThan(maxX);
+        }
+        world.dispose();
+    });
+
+    it('holds the jelly (decoupler) and hides the debug layer on demand', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        const panel = document.querySelector('.ecosystem-panel');
+        panel.querySelector('[data-hold]').click();
+        expect(world.pointer.held).toBe(true);
+        const before = { ...world.pointer.screen };
+        world.pointer.setScreenTarget(10, 10);
+        expect(world.pointer.screen).toEqual(before);
+
+        const move = new Event('pointermove', { bubbles: true });
+        let reached = false;
+        document.addEventListener('pointermove', () => (reached = true), { once: true });
+        panel.dispatchEvent(move);
+        expect(reached).toBe(false); // input over the panel never reaches the jelly
+
+        panel.querySelector('[data-debug-off]').click();
+        expect(panel.hidden).toBe(true);
+        expect(level.markers.group.visible).toBe(false);
+        const reopen = document.querySelector('.ecosystem-reopen');
+        expect(reopen.hidden).toBe(false);
+        reopen.click();
+        expect(panel.hidden).toBe(false);
+
+        world.unloadLevel();
+        expect(world.pointer.held).toBe(false);
+        expect(document.querySelector('.ecosystem-log')).toBeNull();
         world.dispose();
     });
 

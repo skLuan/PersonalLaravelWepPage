@@ -29,6 +29,30 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-09 (4): lab tools, plankton on plants, ecosystem on home and blog
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's list before E4: decoupler, panel right, plants on phones, log on top, plankton on plants, home/blog squids with the food, lab "debug off", lab saves nothing.
+
+### Done
+- `systems/EcosystemDriver.js`: the sim for any level with `config.ecosystem` (lab, home, blog). Moved the lab's stepping/sync code there.
+- Sub's pellets → `pellet` sources (`sources.pellet`, `snack: true`): school squids below `seekBelow` dart off for one, eat it whole, rejoin. First version let a squid leave half a pellet (it rejoined at `rejoinAt`, then Yuka overshoot); fixed with one-bite + "finish the snack".
+- Plankton clouds per source kind (`planktonEmitter` got `emitAt`, colours, size, speed options).
+- Plants/predators as `{ fx, z }`, laid out when the view width changes (first try laid them out before the camera had its height: all at x = 0; fixed).
+- Panel: bottom right, collapsible (collapsed under 640 px), input over it stops at the panel, "hold jelly" (`PointerTarget.held`), "debug off" + "lab" button, log as its own overlay under the site bar (found by `elementFromPoint`, the phone bar is a sticky div, not `nav`).
+- Lab hint text (en/es) says bottom right, hold jelly, nothing is saved.
+- Old orbit/feed/scatter tests now run on the portfolio / a level without the sim.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new: pellets in the sim, plant plankton pools, phone layout, decoupler/debug off, home/blog ecosystem on, portfolio off).
+- `npm run test:memory`: 8 passed, all deltas 0.
+- Browser `:8091`: lab desktop + 375×812 (sources inside the view, collapsed panel, log under the bar, debug off), home and blog (school around the jelly, plant clouds visible).
+
+### ❔ Not verified
+- How the economy feels on home/blog over a long read; plant positions vs. each page's real length.
+- The "getContext not implemented" lines in `npm test` come from the submarine halo texture under jsdom (pre-existing, harmless).
+
+---
+
 ## 2026-12-09 (3): E3, the comb-jelly avatar
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: continue with E3.

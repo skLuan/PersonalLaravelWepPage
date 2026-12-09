@@ -41,8 +41,20 @@ void main() {
  * @param {[number, number]} [options.life] seconds, min and max
  * @param {number} [options.spread] birth radius around the emitter
  * @param {number} [options.seed]
+ * @param {{ dark: string, light: string }} [options.colors]
+ * @param {number} [options.size] point size in CSS pixels
+ * @param {[number, number]} [options.speed] birth speed range (units/s)
  */
-function createPlanktonEmitter({ count = 180, rate = 32, life = [3, 6], spread = 2.2, seed = 7 } = {}) {
+function createPlanktonEmitter({
+    count = 180,
+    rate = 32,
+    life = [3, 6],
+    spread = 2.2,
+    seed = 7,
+    colors = { dark: "#bff6ff", light: "#1a8fa8" },
+    size = 4,
+    speed: speedRange = [0.3, 1],
+} = {}) {
     const random = createRandom(seed);
     const positions = new Float32Array(count * 3);
     const velocities = new Float32Array(count * 3);
@@ -60,9 +72,9 @@ function createPlanktonEmitter({ count = 180, rate = 32, life = [3, 6], spread =
 
     const material = new ShaderMaterial({
         uniforms: {
-            uColor: { value: new Color("#bff6ff") },
+            uColor: { value: new Color(colors.dark) },
             uOpacity: { value: 1 },
-            uSize: { value: 4 },
+            uSize: { value: size },
             uTime: { value: 0 },
         },
         vertexShader,
@@ -80,15 +92,15 @@ function createPlanktonEmitter({ count = 180, rate = 32, life = [3, 6], spread =
     let time = 0;
     let dark = null;
 
-    function spawn(x, y, z) {
+    function spawn(x, y, z, radiusOut = spread) {
         const i = next;
         next = (next + 1) % count;
         const angle = random() * Math.PI * 2;
-        const radius = Math.sqrt(random()) * spread;
+        const radius = Math.sqrt(random()) * radiusOut;
         positions[i * 3] = x + Math.cos(angle) * radius;
         positions[i * 3 + 1] = y + (random() - 0.5) * 0.6;
         positions[i * 3 + 2] = z + Math.sin(angle) * radius;
-        const speed = 0.3 + random() * 0.7;
+        const speed = speedRange[0] + random() * (speedRange[1] - speedRange[0]);
         velocities[i * 3] = Math.cos(angle) * speed;
         velocities[i * 3 + 1] = 0;
         velocities[i * 3 + 2] = Math.sin(angle) * speed;
@@ -127,6 +139,19 @@ function createPlanktonEmitter({ count = 180, rate = 32, life = [3, 6], spread =
             positionAttribute.needsUpdate = true;
             lifeAttribute.needsUpdate = true;
         },
+        /**
+         * Births from any point (e.g. a plant), `rate` per second, the fraction
+         * carried in `owed` ({ value }) so low rates still emit over time.
+         */
+        emitAt(x, y, z, rate, delta, owed, radius = spread) {
+            owed.value += rate * delta;
+            while (owed.value >= 1) {
+                owed.value -= 1;
+                spawn(x, y, z, radius);
+            }
+        },
+        /** Mean particle life in seconds (to turn a stock into a birth rate). */
+        meanLife: (life[0] + life[1]) / 2,
         /** Live particles (for tests). */
         get alive() {
             let n = 0;
@@ -137,14 +162,14 @@ function createPlanktonEmitter({ count = 180, rate = 32, life = [3, 6], spread =
             material.uniforms.uOpacity.value = value;
         },
         setPixelRatio(ratio) {
-            material.uniforms.uSize.value = 4 * ratio;
+            material.uniforms.uSize.value = size * ratio;
         },
         setDark(isDark) {
             if (dark === isDark) return;
             dark = isDark;
             material.blending = isDark ? AdditiveBlending : NormalBlending;
             material.needsUpdate = true;
-            material.uniforms.uColor.value.set(isDark ? "#bff6ff" : "#1a8fa8");
+            material.uniforms.uColor.value.set(isDark ? colors.dark : colors.light);
         },
         clear() {
             lifeAttr.fill(2);

@@ -61,5 +61,5 @@ return [
     'error' => 'Error',
     'success' => 'Success',
     'lab.title' => 'Ecosystem lab',
-    'lab.hint' => 'Move the pointer: you are the light. Scroll to take the school down the page. The panel bottom left changes the rules live.',
+    'lab.hint' => 'Move the pointer: you are the light. Scroll to take the school down the page. The panel bottom right changes the rules live; “hold jelly” keeps the light still while you tune them. Nothing is saved.',
 ];

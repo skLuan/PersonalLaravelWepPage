@@ -254,9 +254,9 @@ describe('Submarine food', () => {
         world.dispose();
     });
 
-    it('squids leave the pointer for the nearest pellet, faster, and eat it', async () => {
+    it('squids leave the pointer for the nearest pellet, faster, and eat it (portfolio, no ecosystem)', async () => {
         const world = makeWorld({ food: { interval: 0 } });
-        const level = await world.loadLevel(BlogLevel);
+        const level = await world.loadLevel(PortfolioLevel);
         const [squid, ...others] = level.vehicles;
         others.forEach((v) => v.position.set(500, 0, 500)); // out of reach
         squid.position.set(0, 0, 0);
@@ -340,10 +340,37 @@ describe('Day and night', () => {
     });
 });
 
-describe('Scroll', () => {
-    it('moves the camera with the scroll position and scatters past the threshold', async () => {
+describe('Ecosystem on home and blog', () => {
+    it('home and blog run the sim with plants and pellets; the portfolio does not', async () => {
         const world = makeWorld();
-        const level = await world.loadLevel(BlogLevel);
+        for (const Level of [HomeLevel, BlogLevel]) {
+            const level = await world.loadLevel(Level);
+            expect(level.eco).not.toBeNull();
+            expect(level.eco.sources.filter((s) => s.kind === 'plant').length).toBeGreaterThan(0);
+            expect(level.eco.sources.some((s) => s.kind === 'predator')).toBe(false);
+            const pellet = world.food.drop();
+            level.tick(1 / 30);
+            expect(level.eco.sources.some((s) => s.kind === 'pellet')).toBe(true);
+            const children = level.root.children.length;
+            for (let i = 0; i < 60; i++) level.tick(1 / 30);
+            expect(level.root.children.length).toBe(children);
+            world.food.eat(pellet);
+        }
+        const portfolio = await world.loadLevel(PortfolioLevel);
+        expect(portfolio.eco).toBeNull();
+        world.dispose();
+    });
+});
+
+describe('Scroll', () => {
+    it('moves the camera with the scroll position and scatters past the threshold (no ecosystem)', async () => {
+        // The orbit/scatter rules of a level without the sim (blog's look, ecosystem off).
+        class OrbitLevel extends BlogLevel {
+            static id = 'orbit-test';
+            static config = { ...BlogLevel.config, ecosystem: null };
+        }
+        const world = makeWorld();
+        const level = await world.loadLevel(OrbitLevel);
         const { scrollFactor } = level.config.camera;
         const states = () => [...new Set(level.vehicles.map((v) => v.stateController.state))];
 

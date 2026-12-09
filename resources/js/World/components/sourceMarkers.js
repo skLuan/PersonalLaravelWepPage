@@ -67,6 +67,7 @@ function createSourceMarkers({ capacity = { plant: 24, predator: 24, drift: 24 }
         update(sources) {
             for (const kind of Object.keys(meshes)) filled[kind] = 0;
             for (const source of sources) {
+                if (!LOOKS[source.kind]) continue; // pellets: the sub's own meshes show them
                 const fullness = source.capacity > 0 ? source.amount / source.capacity : 0;
                 const scale = LOOKS[source.kind].size * (0.35 + 0.65 * fullness);
                 if (source.kind === "avatar") {

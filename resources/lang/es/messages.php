@@ -61,5 +61,5 @@ return [
     'error' => 'Error',
     'success' => 'Éxito',
     'lab.title' => 'Laboratorio del ecosistema',
-    'lab.hint' => 'Mueve el puntero: eres la luz. Haz scroll para llevar el cardumen por la página. El panel de abajo a la izquierda cambia las reglas en vivo.',
+    'lab.hint' => 'Mueve el puntero: eres la luz. Haz scroll para llevar el cardumen por la página. El panel de abajo a la derecha cambia las reglas en vivo; “hold jelly” deja quieta la luz mientras ajustas. No se guarda nada.',
 ];

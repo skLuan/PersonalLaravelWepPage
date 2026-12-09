@@ -25,6 +25,24 @@ class HomeLevel extends Level {
         ],
         spawn: { x: [22, 48], z: [-30, -2] },
         squids: { ...Level.config.squids, maxSpeed: 2.2 },
+        /**
+         * The plankton economy (EcosystemDriver): the school feeds on the comb
+         * jelly, the plants down the page and the sub's pellets. No predators
+         * yet (E5). Plants sit on the open-water side first (the hero's right).
+         */
+        ecosystem: {
+            seed: 3,
+            rules: {},
+            plants: [
+                { fx: 0.55, z: -14 },
+                { fx: -0.5, z: 22 },
+                { fx: 0.5, z: 58 },
+                { fx: -0.5, z: 94 },
+                { fx: 0.5, z: 130 },
+            ],
+            predators: [],
+            pellets: true,
+        },
     };
 }
 
