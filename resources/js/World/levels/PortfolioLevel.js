@@ -33,6 +33,8 @@ class PortfolioLevel extends Level {
         // Kept as the reference look (Luan, 2026-12-08): no day/night here,
         // Ping has its own theme handling (setTheme below).
         dayNight: false,
+        // …and no comb jelly: the school keeps following the raw pointer.
+        avatar: false,
         // Wide screens: the open water right of the headline. Phones: above it.
         waypoints: [
             { x: 34, y: 0, z: -34 },

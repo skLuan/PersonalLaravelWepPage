@@ -29,6 +29,28 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-09 (3): E3, the comb-jelly avatar
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: continue with E3.
+
+### Done
+- `components/combJelly.js`: lathe body (8 sides, faceted via screen-space derivatives, fresnel rim, breathing), 8 comb-row ribbons with a travelling rainbow wave, radial halo. No textures, no lights.
+- `components/planktonEmitter.js`: 180-point pool, ~32 births/s, 3–6 s life, swirl + drag, updated in place.
+- `systems/Avatar.js` (World updatable): spring-follow of `pointer.target`, heading + roll, theme-aware blending, `snap()` on load / idle input.
+- `Level.focus`: the school orbits the jelly; lab feeds it to the sim and hides its own avatar dot (label moved under the jelly). Portfolio: `avatar: false`.
+- Memory-test finding: the hidden jelly was still drawn on the portfolio, slowing software-GL frames so the first sonar ping (1.2 s of sim time) landed after the baseline (+4 buffers = the ring, +2 programs). Not a leak. Fix: hidden avatar / night shafts are `visible = false`, and `World.loadLevel()` draws them once anyway (warm-up) so no GPU object appears later.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new `avatar.test.js`: spring follow + heading, pooled plankton, focus, portfolio opt-out, blending by theme, dispose).
+- `npm run test:memory`: **8 passed**, every delta 0 GL objects / 0 listeners.
+- Browser (`:8091`): jelly + rainbow combs + halo + plankton trail on home (dark and light) and in the lab; squids gather around it.
+
+### ❔ Not verified
+- Phones / real GPU cost of the jelly + 180 points.
+- Whether Luan likes the size (1.5× a squid), colours and the light-theme look (greyer body).
+
+---
+
 ## 2026-12-09 (2): Lab in production, a locale on every URL
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: show the lab in production; `/lab` gave 404; always add the locale, browser language by default until the user changes it.

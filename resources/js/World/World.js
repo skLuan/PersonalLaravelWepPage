@@ -6,6 +6,7 @@ import { PARK, PointerTarget } from "./systems/PointerTarget.js";
 import { SubmarinePatrol } from "./systems/SubmarinePatrol.js";
 import { FoodDropper } from "./systems/FoodDropper.js";
 import { Daylight } from "./systems/Daylight.js";
+import { Avatar } from "./systems/Avatar.js";
 import { createDirectionalLight, createHemisphereLight } from "./components/lights.js";
 import { helpers } from "./systems/helpers.js";
 import { Loop } from "./systems/Loop.js";
@@ -88,6 +89,9 @@ class World {
         this.scene.add(this.daylight.root);
 
         this.#createSubmarine(signal);
+        // The visitor: a comb jelly after the pointer, always giving off plankton (systems/Avatar.js).
+        this.avatar = new Avatar({ pointer: this.pointer, daylight: this.daylight });
+        this.scene.add(this.avatar.root);
         // Food drops from the patrolling sub; it only runs while a level (with squids) is loaded.
         this.food = new FoodDropper({ source: this.submarineMesh, config: food });
         this.scene.add(this.food.root);
@@ -122,8 +126,9 @@ class World {
             return null;
         }
         this.level = level;
-        this.loop.updatables = [this.pointer, level, this.submarine, this.food, this.daylight];
+        this.loop.updatables = [this.pointer, this.avatar, level, this.submarine, this.food, this.daylight];
         this.daylight.setEnabled(level.config.dayNight !== false);
+        this.avatar.setEnabled(level.config.avatar !== false);
 
         const { height } = level.config.camera;
         this.camera.position.set(0, height, 0);
@@ -132,13 +137,20 @@ class World {
         level.tick(0); // place the agents before the first frame
         this.pointer.parkSpot = level.config.pointerPark ?? PARK;
         this.pointer.park();
+        this.avatar.snap();
+        // Warm-up: draw the world's optional parts once even where they are hidden
+        // (avatar off, night), so their GPU objects exist from the first frame.
+        const optional = [this.avatar.root, this.daylight.root];
+        const shown = optional.map((object) => object.visible);
+        optional.forEach((object) => (object.visible = true));
         this.loop.render();
+        optional.forEach((object, i) => (object.visible = shown[i]));
         return level;
     }
 
     unloadLevel() {
         if (!this.level) return;
-        this.loop.updatables = [this.pointer, this.submarine, this.daylight];
+        this.loop.updatables = [this.pointer, this.avatar, this.submarine, this.daylight];
         this.food.clear();
         this.level.dispose();
         this.level = null;
@@ -164,6 +176,7 @@ class World {
         this.pointer.dispose();
         this.food.dispose();
         this.daylight.dispose();
+        this.avatar.dispose();
         this.loop.updatables = [];
 
         this.scene.traverse((object) => {
@@ -217,7 +230,9 @@ class World {
             signal,
             mode: modeOf(),
             onChange: () => {
-                if (!this.loop.running && this.running) this.loop.render();
+                if (this.loop.running) return;
+                this.avatar?.snap(); // nothing animates: put the jelly under the pointer
+                if (this.running) this.loop.render();
             },
         });
         this.loop.updatables = [this.pointer, this.submarine];

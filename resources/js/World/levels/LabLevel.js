@@ -68,7 +68,8 @@ class LabLevel extends Level {
         this.timeScale = 1;
         this.sincePanel = PANEL_EVERY;
 
-        this.markers = createSourceMarkers();
+        // The comb jelly (World's Avatar) is the avatar source; no extra dot for it.
+        this.markers = createSourceMarkers({ showAvatar: this.config.avatar === false });
         this.root.add(this.markers.group);
         this.disposables.push(this.markers);
 
@@ -114,7 +115,7 @@ class LabLevel extends Level {
 
     /** A fresh simulation (same rules object kept, so slider changes survive a restart). */
     #startEcosystem(seed, config) {
-        const pointer = this.world.pointer?.target ?? { x: 0, z: 0 };
+        const pointer = this.focus ?? { x: 0, z: 0 };
         this.eco = new Ecosystem({ seed, config, avatar: { x: pointer.x, z: pointer.z } });
         for (const plant of this.config.plants) this.eco.addSource({ kind: "plant", ...plant });
         for (const predator of this.config.predators) this.eco.addSource({ kind: "predator", ...predator });
@@ -157,8 +158,8 @@ class LabLevel extends Level {
         const scaled = delta * this.timeScale;
         const substeps = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(scaled / MAX_STEP)));
         const dt = scaled / substeps;
-        const pointer = this.world.pointer?.target;
-        if (pointer) this.eco.setAvatar(pointer.x, pointer.z);
+        const focus = this.focus; // the comb jelly
+        if (focus) this.eco.setAvatar(focus.x, focus.z);
         this.eco.setView(this.#viewRect());
 
         if (dt > 0) {
@@ -200,7 +201,8 @@ class LabLevel extends Level {
         labels.begin();
         for (const source of this.eco.sources) {
             if (source.kind === "drift") continue;
-            labels.add(source.x, source.z, source.amount.toFixed(1), LABEL_COLORS[source.kind]);
+            const below = source.kind === "avatar" ? 26 : 0; // under the jelly, not on it
+            labels.add(source.x, source.z, source.amount.toFixed(1), LABEL_COLORS[source.kind], below);
         }
         this.vehicles.forEach((vehicle, i) => {
             if (!vehicle.active) return;

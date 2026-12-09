@@ -3,9 +3,8 @@ import { AdditiveBlending, Group, Mesh, NormalBlending, PlaneGeometry, ShaderMat
 /**
  * Daylight seen from above (E2, docs/ecosystem.md → Light and time): a few
  * long, soft bands of light lying under the squids, slowly swaying. One shared
- * geometry and material; `setOpacity()` fades them (0 = night). They are always
- * drawn, even at opacity 0, so switching day/night never uploads new GPU
- * objects (the memory tests count them).
+ * geometry and material; `setOpacity()` fades them (0 = night; Daylight then
+ * hides the group, after World's warm-up draw has uploaded it).
  */
 const SHAFTS = [
     { x: -38, width: 10, phase: 0.0 },

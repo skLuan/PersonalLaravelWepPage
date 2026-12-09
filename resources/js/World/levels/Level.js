@@ -23,6 +23,8 @@ class Level {
         pathColor: "#ffffff",
         /** Follow the page's day/night (systems/Daylight.js): shafts by day, glowing squids by night. */
         dayNight: true,
+        /** Show the visitor's comb jelly (systems/Avatar.js); the school gathers around it. */
+        avatar: true,
         /** @type {{x: number, y: number, z: number}[]} */
         waypoints: [],
         /** Optional waypoints for viewports up to `narrowMaxWidth` px wide. */
@@ -172,11 +174,17 @@ class Level {
         return narrowWaypoints && width <= narrowMaxWidth ? narrowWaypoints : waypoints;
     }
 
+    /** Where the school gathers: the comb jelly when the level shows it, else the raw pointer. */
+    get focus() {
+        if (this.config.avatar !== false && this.world.avatar) return this.world.avatar.position;
+        return this.world.pointer?.target ?? null;
+    }
+
     tick(delta) {
         this.feed(this.world.food);
-        const pointer = this.world.pointer?.target;
-        if (pointer) {
-            for (const vehicle of this.vehicles) vehicle.stateController.aim(pointer, delta);
+        const focus = this.focus;
+        if (focus) {
+            for (const vehicle of this.vehicles) vehicle.stateController.aim(focus, delta);
         }
         this.entityManager.update(delta);
         this.updateSwim(delta);

@@ -127,6 +127,8 @@ World/
 │   ├── abyssField.js                  one Points cloud: plankton → stars → pixel grid by uDepth, lit by pings
 │   ├── sonar.js                       pooled flat rings: emit(x,z), tick, glowAt(x,z)
 │   ├── lightShafts.js                 daylight bands under the school (one shared quad + shader), opacity-driven
+│   ├── combJelly.js                   the avatar's body: low-poly lathe + 8 rainbow comb rows + halo (3 shaders)
+│   ├── planktonEmitter.js             fixed pool of points born around the avatar, drifting and fading
 │   └── sourceMarkers.js               placeholder dots for food sources: one InstancedMesh per kind
 ├── ecosystem/                         the ecosystem's rules, no three.js (docs/ecosystem.md)
 │   ├── Ecosystem.js                   sources, hunger, school choice, foraging, predators, deaths, hatch; ECOSYSTEM_CONFIG
@@ -141,12 +143,15 @@ World/
     ├── SubmarinePatrol.js             the submarine: a Yuka vehicle looping the level path
     ├── FoodDropper.js                 pellets the patrolling sub drops (every 3 s); squids go for them
     ├── Daylight.js                    day/night from the page theme: light intensities, shafts, squid night glow
+    ├── Avatar.js                      the visitor's comb jelly: spring-follows the pointer, emits plankton
     ├── ecosystemPanel.js              the lab's DOM panel: stats, hunger bars, rule sliders, time scale, seed, copy rules
     ├── labLabels.js                   the lab's DOM labels: food left per source, squid numbers (pooled spans)
     ├── helpers.js                     grid + axes (only with ?debug3d)
     ├── LoaderManager.js               shared THREE.LoadingManager (used by squidModel.js)
     └── coordenatesSettler.js          not used yet (kept for DOM-driven paths, Phase 2)
 ```
+
+**Avatar (E3):** `World` owns an `Avatar` (an updatable, ticked right after the pointer): a procedural comb jelly (`combJelly.js`, ~1.5 squid lengths, faceted transparent body, comb rows with a travelling rainbow, a halo) that follows `pointer.target` with a critically damped spring (max 40 u/s), faces where it swims and rolls slowly, and always gives off plankton (`planktonEmitter.js`, 180 points, ~32/s, 3–6 s life, world space so it leaves a trail). Additive on a dark page, alpha-blended and deeper colours on a light one (reads `daylight.dark`). Levels gather the school around `level.focus` = `world.avatar.position` (the raw pointer when `config.avatar: false`); the lab feeds it to the simulation as the avatar source. **The portfolio opts out** (`avatar: false`): hidden, the school follows the pointer as before. World's `loadLevel()` draws the avatar and the shafts once even when hidden (warm-up), so their GPU objects exist from the first frame and the memory tests stay flat; hidden, they cost nothing per frame.
 
 **Day and night (E2):** `World` owns a `Daylight` (an updatable). Night = `<html class="dark">` (so auto follows the visitor's hour at entry, and an explicit light/dark choice wins); it re-reads on the `themechange` event. Day: directional 8 / hemisphere 1 and soft light shafts under the school (`lightShafts.js`, tinted on the light page, additive on a dark one). Night: directional 2.5 / hemisphere 0.35, no shafts, and `Level.updateSwim()` sets each squid's `glow` to a pulse of `daylight.glow`. Changes ease over ~1 s, or apply at once when the loop is idle (reduced motion). A level opts out with `config.dayNight: false`: **the portfolio does**, so Ping keeps its reference look (day lighting, no shafts, its own sonar glow). The shafts are always drawn (opacity 0 at night), so switching never creates GPU objects.
 

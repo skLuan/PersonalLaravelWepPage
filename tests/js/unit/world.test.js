@@ -115,7 +115,7 @@ describe('Level switching', () => {
             expect(previous.root.parent).toBeNull();
             expect(previous.entityManager.entities).toHaveLength(0);
             expect(world.scene.children).toHaveLength(baseChildren);
-            expect(world.loop.updatables).toEqual([world.pointer, world.level, world.submarine, world.food, world.daylight]);
+            expect(world.loop.updatables).toEqual([world.pointer, world.avatar, world.level, world.submarine, world.food, world.daylight]);
         }
         world.dispose();
     });

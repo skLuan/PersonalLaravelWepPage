@@ -26,7 +26,7 @@ const LOOKS = {
  * @param {Record<string, number>} [options.capacity] instances per kind
  * @param {number} [options.y] height of the dots
  */
-function createSourceMarkers({ capacity = { plant: 24, predator: 24, drift: 24 }, y = 0.5 } = {}) {
+function createSourceMarkers({ capacity = { plant: 24, predator: 24, drift: 24 }, y = 0.5, showAvatar = true } = {}) {
     const group = new Group();
     group.name = "ecosystem-sources";
     const geometry = new IcosahedronGeometry(1, 1);
@@ -55,6 +55,7 @@ function createSourceMarkers({ capacity = { plant: 24, predator: 24, drift: 24 }
     }
     const avatar = new Mesh(geometry, material("avatar"));
     avatar.name = "sources:avatar";
+    avatar.visible = showAvatar; // off when the world's comb jelly shows the avatar
     group.add(avatar);
 
     const dummy = new Object3D();

@@ -12,6 +12,8 @@ import { createLightShafts } from "../components/lightShafts.js";
  *
  * A level opts out with `config.dayNight: false` (the portfolio keeps its own
  * look); then the world stays in its day lighting with no shafts or glow.
+ * Hidden shafts are still drawn once per level load by World (warm-up), so a
+ * day/night switch never creates GPU objects.
  * Changes ease over ~1 s; with reduced motion they apply at once.
  */
 const LIGHTING = {
@@ -104,6 +106,7 @@ class Daylight {
         hemisphere.intensity = this.current.hemisphere;
         this.shafts.setAdditive(this.dark);
         this.shafts.setOpacity(this.current.shafts);
+        this.root.visible = this.current.shafts > 0.001; // nothing to draw at night / opted out
         this.shafts.update(this.time, this.camera.position.x, this.camera.position.z);
     }
 }
