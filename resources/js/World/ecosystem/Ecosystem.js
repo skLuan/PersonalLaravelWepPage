@@ -1,9 +1,10 @@
 import { createRandom } from "./random.js";
 
 /**
- * Tuning for the ecosystem (docs/ecosystem.md). Every number here is a first
- * guess, meant to be calibrated with the lab level (`/lab`) and the headless
- * runner (ecosystem/headless.js). Units: world units (the squids' y = 0
+ * Tuning for the ecosystem (docs/ecosystem.md), calibrated with the lab level
+ * (`/lab`) and the headless runner (ecosystem/headless.js). Base set by Luan
+ * in the lab on 2026-12-08 (eatRate, avatar emit, plant regen, catchChance,
+ * leash); the rest are still first guesses. Units: world units (the squids' y = 0
  * plane), seconds, and "food", where 1 food fills one squid's hunger from
  * empty to full.
  */
@@ -27,7 +28,7 @@ const ECOSYSTEM_CONFIG = {
         /** Each squid's drain is scaled by a random factor in 1 ± this, so some get hungry first. */
         drainSpread: 0.3,
         /** Food a squid eats per second while at a source. */
-        eatRate: 0.08,
+        eatRate: 0.13,
         /** The school goes for food when its average hunger drops below this. */
         seekBelow: 0.6,
         /** …and stays until every member is above this (or the source runs low). */
@@ -41,7 +42,7 @@ const ECOSYSTEM_CONFIG = {
     },
     school: {
         /** Sources farther than this from the avatar are never picked: the school stays with the visitor. */
-        leash: 35,
+        leash: 25,
         /** A source needs this much food to be worth moving the school to. */
         minAmount: 0.8,
         /** The school leaves a source below this fraction of its capacity. */
@@ -72,11 +73,11 @@ const ECOSYSTEM_CONFIG = {
          * school (10) alive, but only a snack: it fills a squid up to `fillsTo`.
          * Real meals come from plants.
          */
-        avatar: { capacity: 1, emit: 0.2, reach: 12, fillsTo: 0.45 },
+        avatar: { capacity: 1, emit: 0.47, reach: 12, fillsTo: 0.45 },
         /** Bioluminescent plants: a good meal (~10 s for 5 squids), then they regrow. */
-        plant: { capacity: 4, regen: 0.05, reach: 5 },
+        plant: { capacity: 4, regen: 0.04, reach: 5 },
         /** Predator lights: a little plankton, and a chance to catch whoever comes. */
-        predator: { capacity: 0.5, regen: 0.02, reach: 3, catchChance: 0.4 },
+        predator: { capacity: 0.5, regen: 0.02, reach: 3, catchChance: 0.7 },
         /** Drifting plankton ("star dust") that appears outside the view. */
         drift: { capacity: 0.4, reach: 3, max: 12, spawnEvery: 4, life: 40, speed: 0.6, band: 20 },
     },

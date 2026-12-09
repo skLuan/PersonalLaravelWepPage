@@ -82,6 +82,8 @@ describe('LabLevel', () => {
         level.tick(0.3);
         expect(panel.querySelector('[data-stats]').textContent).toMatch(/alive 5\/5/);
 
+        expect(JSON.parse(level.panel.rulesJson())['hunger.eatRate']).toBe(level.eco.config.hunger.eatRate);
+
         const seed = panel.querySelector('[data-seed]');
         seed.value = '9';
         panel.querySelector('[data-restart]').click();
