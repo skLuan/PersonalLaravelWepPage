@@ -115,7 +115,7 @@ describe('Level switching', () => {
             expect(previous.root.parent).toBeNull();
             expect(previous.entityManager.entities).toHaveLength(0);
             expect(world.scene.children).toHaveLength(baseChildren);
-            expect(world.loop.updatables).toEqual([world.pointer, world.level, world.submarine]);
+            expect(world.loop.updatables).toEqual([world.pointer, world.level, world.submarine, world.food]);
         }
         world.dispose();
     });
@@ -232,6 +232,51 @@ describe('Squid model', () => {
 
         expect(loadModel).not.toHaveBeenCalled();
         expect(level.vehicles[0]._renderComponent.geometry.type).toBe('ConeGeometry');
+        world.dispose();
+    });
+});
+
+describe('Submarine food', () => {
+    it('drops food every interval (configurable) and clears it when the level goes', async () => {
+        const world = makeWorld({ food: { interval: 2 } });
+        await world.loadLevel(PortfolioLevel);
+        world.level.tick = () => {}; // squids out of the way
+
+        world.loop.tick(0.25); // first tick: one pellet right away
+        expect(world.food.pellets).toHaveLength(1);
+        expect(world.food.pellets[0].position.x).toBeCloseTo(world.submarineMesh.position.x);
+        for (let i = 0; i < 7; i++) world.loop.tick(0.25); // 2 s
+        expect(world.food.pellets).toHaveLength(2);
+
+        await world.loadLevel(BlogLevel);
+        expect(world.food.pellets).toHaveLength(0);
+        expect(world.food.root.children).toHaveLength(0);
+        world.dispose();
+    });
+
+    it('squids leave the pointer for the nearest pellet, faster, and eat it', async () => {
+        const world = makeWorld({ food: { interval: 0 } });
+        const level = await world.loadLevel(BlogLevel);
+        const [squid, ...others] = level.vehicles;
+        others.forEach((v) => v.position.set(500, 0, 500)); // out of reach
+        squid.position.set(0, 0, 0);
+        const base = squid.stateController.baseSpeed;
+
+        world.submarineMesh.position.set(20, 8, 0);
+        const pellet = world.food.drop();
+        level.tick(0);
+        expect(squid.stateController.feeding).toBe(true);
+        expect(squid.stateController.behaviors.cohesion.active).toBe(false);
+        expect(squid.maxSpeed).toBeGreaterThan(base);
+
+        for (let i = 0; i < 600 && pellet.fading === null; i++) level.tick(1 / 30);
+        expect(pellet.fading).not.toBeNull(); // eaten
+        expect(squid.position.x).toBeGreaterThan(15);
+        expect(world.food.available).toHaveLength(0);
+
+        level.tick(1 / 30);
+        expect(squid.stateController.feeding).toBe(false);
+        expect(squid.stateController.behaviors.cohesion.active).toBe(true); // back to orbiting the pointer
         world.dispose();
     });
 });

@@ -13,6 +13,9 @@ const CHASE_DISTANCE = 2;
  * - "orbit": chase the pointer and, once there, circle around it (the
  *   school), with wander, separation and cohesion.
  * - "wander": only wander (the school scatters).
+ *
+ * Food (setFood) overrides either state: the squid seeks the pellet, faster,
+ * keeping separation so the school doesn't pile up on it.
  */
 class VehicleStateController {
     static STATES = ["orbit", "wander"];
@@ -31,6 +34,8 @@ class VehicleStateController {
         this.orbitDirection = orbitDirection;
         this.chaseBoost = chaseBoost;
         this.baseSpeed = vehicle.maxSpeed;
+        this.feeding = false;
+        this.speedBoost = 1;
 
         // Mutated in place every frame (never reallocated).
         this.seekTarget = new YUKA.Vector3();
@@ -56,13 +61,33 @@ class VehicleStateController {
             throw new Error(`Unknown vehicle state "${name}"`);
         }
         if (name === this.state) return;
-
-        const orbit = name === "orbit";
-        this.behaviors.seek.active = orbit;
-        this.behaviors.separation.active = orbit;
-        this.behaviors.cohesion.active = orbit;
-        this.behaviors.wander.active = true;
         this.state = name;
+        this.#apply();
+    }
+
+    /**
+     * Go for a pellet (its x/z, on this vehicle's plane), or `null` to go back
+     * to the current state. Call once per frame before `aim()`.
+     * @param {{x: number, z: number} | null} target
+     * @param {{ speedBoost?: number }} [options] maxSpeed multiplier while feeding
+     */
+    setFood(target, { speedBoost = 1 } = {}) {
+        if (target) this.seekTarget.set(target.x, this.vehicle.position.y, target.z);
+        const feeding = Boolean(target);
+        if (feeding === this.feeding && speedBoost === this.speedBoost) return;
+        this.feeding = feeding;
+        this.speedBoost = speedBoost;
+        if (feeding) this.vehicle.maxSpeed = this.baseSpeed * speedBoost;
+        this.#apply();
+    }
+
+    #apply() {
+        const { seek, separation, cohesion, wander } = this.behaviors;
+        const orbit = this.state === "orbit";
+        seek.active = orbit || this.feeding;
+        separation.active = orbit || this.feeding;
+        cohesion.active = orbit && !this.feeding;
+        wander.active = true;
     }
 
     /**
@@ -76,6 +101,7 @@ class VehicleStateController {
      */
     aim(point, delta = 0) {
         const { vehicle, orbitRadius } = this;
+        if (this.feeding) return; // setFood() owns the target and the speed
         const dx = vehicle.position.x - point.x;
         const dz = vehicle.position.z - point.z;
         const angle = Math.atan2(dz, dx) + this.orbitDirection * LOOKAHEAD;

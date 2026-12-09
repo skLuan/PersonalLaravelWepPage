@@ -71,6 +71,13 @@ class Level {
          * spread), so squids really spawned here. Kept.
          */
         spawn: { x: [-8.5, 8.5], z: [-19, 19] },
+        /**
+         * How squids react to the submarine's food (systems/FoodDropper.js;
+         * the drop interval is a World option). Each squid goes for the
+         * nearest pellet within `attractRadius` (world units, xz), `speedBoost`
+         * times faster, and eats it within `eatRadius`. `null` ignores food.
+         */
+        food: { attractRadius: 70, speedBoost: 2.5, eatRadius: 2.5 },
         /** Past this scroll position (px) the school scatters; above it, it regroups. */
         scatterScrollY: 500,
         camera: { height: 120, scrollFactor: 0.03 },
@@ -164,6 +171,7 @@ class Level {
     }
 
     tick(delta) {
+        this.feed(this.world.food);
         const pointer = this.world.pointer?.target;
         if (pointer) {
             for (const vehicle of this.vehicles) vehicle.stateController.aim(pointer, delta);
@@ -178,6 +186,39 @@ class Level {
         for (const vehicle of this.vehicles) {
             const target = Math.min(vehicle.getSpeed() / vehicle.maxSpeed, 1);
             vehicle.swim += (target - vehicle.swim) * ease;
+        }
+    }
+
+    /**
+     * Point every squid at its nearest pellet (or back to its state when none
+     * is in reach), and let the ones that got there eat.
+     * @param {import('../systems/FoodDropper.js').FoodDropper | null | undefined} food
+     */
+    feed(food) {
+        const rules = this.config.food;
+        const pellets = rules && food ? food.available : [];
+        const reach = (rules?.attractRadius ?? 0) ** 2;
+        const bite = (rules?.eatRadius ?? 0) ** 2;
+        const options = { speedBoost: rules?.speedBoost ?? 1 };
+
+        for (const vehicle of this.vehicles) {
+            let nearest = null;
+            let best = reach;
+            for (const pellet of pellets) {
+                const dx = pellet.position.x - vehicle.position.x;
+                const dz = pellet.position.z - vehicle.position.z;
+                const d = dx * dx + dz * dz;
+                if (d <= best) {
+                    nearest = pellet;
+                    best = d;
+                }
+            }
+            if (nearest && best <= bite) {
+                food.eat(nearest);
+                pellets.splice(pellets.indexOf(nearest), 1);
+                nearest = null; // the others retarget; this one goes back to swimming
+            }
+            vehicle.stateController.setFood(nearest?.position ?? null, options);
         }
     }
 

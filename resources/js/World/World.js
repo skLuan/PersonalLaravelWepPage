@@ -4,6 +4,7 @@ import { createScene } from "./components/scene.js";
 import { createSubmarine } from "./components/submarine.js";
 import { PARK, PointerTarget } from "./systems/PointerTarget.js";
 import { SubmarinePatrol } from "./systems/SubmarinePatrol.js";
+import { FoodDropper } from "./systems/FoodDropper.js";
 import { createDirectionalLight, createHemisphereLight } from "./components/lights.js";
 import { helpers } from "./systems/helpers.js";
 import { Loop } from "./systems/Loop.js";
@@ -30,10 +31,12 @@ class World {
      * @param {() => import('three').WebGLRenderer} [options.createRenderer] injectable for tests
      * @param {(url: string) => Promise<{ scene: import('three').Object3D }>} [options.loadModel]
      *   glTF loader for level models; injectable for tests (default: GLTFLoader)
+     * @param {Partial<typeof import('./systems/FoodDropper.js').FOOD_CONFIG>} [options.food]
+     *   submarine food, e.g. `{ interval: 5 }` (seconds between drops; default 3)
      */
     constructor(
         container,
-        { debug = false, maxPixelRatio = 1.5, createRenderer: makeRenderer = createRenderer, loadModel } = {}
+        { debug = false, maxPixelRatio = 1.5, createRenderer: makeRenderer = createRenderer, loadModel, food = {} } = {}
     ) {
         this.container = container;
         this.loadModel = loadModel;
@@ -70,6 +73,9 @@ class World {
         });
 
         this.#createSubmarine(signal);
+        // Food drops from the patrolling sub; it only runs while a level (with squids) is loaded.
+        this.food = new FoodDropper({ source: this.submarineMesh, config: food });
+        this.scene.add(this.food.root);
 
         window.addEventListener("scroll", () => this.#onScroll(), { passive: true, signal });
         document.addEventListener("visibilitychange", () => this.#syncLoop(), { signal });
@@ -101,7 +107,7 @@ class World {
             return null;
         }
         this.level = level;
-        this.loop.updatables = [this.pointer, level, this.submarine];
+        this.loop.updatables = [this.pointer, level, this.submarine, this.food];
 
         const { height } = level.config.camera;
         this.camera.position.set(0, height, 0);
@@ -117,6 +123,7 @@ class World {
     unloadLevel() {
         if (!this.level) return;
         this.loop.updatables = [this.pointer, this.submarine];
+        this.food.clear();
         this.level.dispose();
         this.level = null;
     }
@@ -139,6 +146,7 @@ class World {
         this.events.abort();
         this.submarine.dispose();
         this.pointer.dispose();
+        this.food.dispose();
         this.loop.updatables = [];
 
         this.scene.traverse((object) => {
