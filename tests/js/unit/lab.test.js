@@ -14,7 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
     container.remove();
-    document.querySelectorAll('.ecosystem-panel').forEach((el) => el.remove());
+    document.querySelectorAll('.ecosystem-panel, .ecosystem-labels').forEach((el) => el.remove());
 });
 
 const makeWorld = () => new World(container, { createRenderer: createFakeRenderer, loadModel: loadFakeModel });
@@ -59,6 +59,20 @@ describe('LabLevel', () => {
         world.dispose();
     });
 
+    it('labels the food on every source and numbers the live squids', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        level.tick(1 / 30);
+        const shown = () => [...document.querySelectorAll('.ecosystem-labels span')].filter((s) => s.style.display !== 'none');
+        const sources = level.eco.sources.filter((s) => s.kind !== 'drift').length;
+        expect(shown()).toHaveLength(sources + 5);
+        expect(shown().map((s) => s.textContent)).toEqual(expect.arrayContaining(['1', '5', '4.0']));
+        const spans = document.querySelectorAll('.ecosystem-labels span').length;
+        for (let i = 0; i < 30; i++) level.tick(1 / 30);
+        expect(document.querySelectorAll('.ecosystem-labels span').length).toBe(spans); // pooled
+        world.dispose();
+    });
+
     it('pauses the sub pellets while loaded and restores them after', async () => {
         const world = makeWorld();
         const interval = world.food.config.interval;
@@ -82,6 +96,8 @@ describe('LabLevel', () => {
         level.tick(0.3);
         expect(panel.querySelector('[data-stats]').textContent).toMatch(/alive 5\/5/);
 
+        expect(JSON.parse(level.panel.rulesJson())['hunger.eatRate']).toBe(level.eco.config.hunger.eatRate);
+
         const seed = panel.querySelector('[data-seed]');
         seed.value = '9';
         panel.querySelector('[data-restart]').click();
@@ -89,5 +105,6 @@ describe('LabLevel', () => {
 
         world.dispose();
         expect(document.querySelector('.ecosystem-panel')).toBeNull();
+        expect(document.querySelector('.ecosystem-labels')).toBeNull();
     });
 });

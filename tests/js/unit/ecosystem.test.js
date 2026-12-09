@@ -179,6 +179,38 @@ describe('Ecosystem', () => {
         expect(eco.avatar.emit).toBe(0);
     });
 
+    it('sends off-screen squids back to the avatar, faster the farther out', () => {
+        const eco = new Ecosystem({ avatar: { x: 0, z: 0 } });
+        eco.setView({ minX: -60, maxX: 60, minZ: -40, maxZ: 40 });
+        eco.config.speed.catchUpFrom = 1000; // only the off-screen rule here
+        const [near, far] = eco.alive;
+        near.x = 0; near.z = 50; // 10 below the view
+        far.x = 0; far.z = 90; // 50 below
+        far.state = 'lost';
+        const events = eco.step(0.1);
+        const { catchUp, catchUpPerUnit, catchUpMax } = eco.config.speed;
+        expect(near.returning && far.returning).toBe(true);
+        expect(near.target).toEqual({ x: 0, z: 0 });
+        expect(near.speed).toBeCloseTo(catchUp + 10 * catchUpPerUnit);
+        expect(far.speed).toBe(Math.min(catchUpMax, catchUp + 50 * catchUpPerUnit));
+        expect(far.state).toBe('school');
+        expect(events.filter((e) => e.type === 'return')).toHaveLength(2);
+        expect(events.some((e) => e.type === 'found' && e.squid === far)).toBe(true);
+    });
+
+    it('only picks food inside the view', () => {
+        const eco = new Ecosystem({ avatar: { x: 0, z: 0 } });
+        eco.setView({ minX: -60, maxX: 60, minZ: -10, maxZ: 10 });
+        eco.config.school.leash = 100;
+        eco.addSource({ kind: 'plant', x: 0, z: 30 }); // inside the leash, outside the view
+        for (const squid of eco.alive) squid.hunger = 0.4;
+        eco.step(0.1);
+        expect(eco.schoolSource).toBe(eco.avatar);
+        eco.setView({ minX: -60, maxX: 60, minZ: 0, maxZ: 40 });
+        eco.step(0.1);
+        expect(eco.schoolSource.kind).toBe('plant');
+    });
+
     it('rejects unknown source kinds and never removes the avatar', () => {
         const eco = new Ecosystem();
         expect(() => eco.addSource({ kind: 'whale', x: 0, z: 0 })).toThrow(/whale/);

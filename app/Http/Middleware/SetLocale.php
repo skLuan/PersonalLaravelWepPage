@@ -5,12 +5,18 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * The locale of a request: the URL prefix (/es/…) when there is one,
+ * otherwise the visitor's preference (see preferred()).
+ */
 class SetLocale
 {
+    /** Cookie set only by the language switcher (/locale/{locale}): the visitor's explicit choice. */
+    public const COOKIE = 'locale';
+
     /**
      * Handle an incoming request.
      *
@@ -20,11 +26,7 @@ class SetLocale
     {
         $locale = $this->determineLocale($request);
 
-        // Set the application locale
         App::setLocale($locale);
-
-        // Store locale in session for persistence
-        Session::put('locale', $locale);
 
         // route('…') calls without a locale get the current one filled in.
         URL::defaults(['locale' => $locale]);
@@ -43,32 +45,37 @@ class SetLocale
     {
         $availableLocales = config('app.available_locales', ['en']);
 
-        // 1. Check for locale prefix in URL (e.g., /es/home)
+        // The locale prefix in the URL (e.g. /es/blog) always wins.
         $locale = $request->segment(1);
-        if (in_array($locale, $availableLocales)) {
+        if (in_array($locale, $availableLocales, true)) {
             return $locale;
         }
 
-        // 2. Check session
-        $locale = Session::get('locale');
-        if ($locale && in_array($locale, $availableLocales)) {
-            return $locale;
+        return static::preferred($request);
+    }
+
+    /**
+     * Where a URL without a locale should go: the language the visitor picked
+     * in the switcher (cookie), otherwise the browser's language
+     * (Accept-Language), otherwise config('app.locale'). Visiting a /en or /es
+     * URL is not a choice; only the switcher is.
+     */
+    public static function preferred(Request $request): string
+    {
+        $availableLocales = config('app.available_locales', ['en']);
+
+        $chosen = $request->cookie(self::COOKIE);
+        if (is_string($chosen) && in_array($chosen, $availableLocales, true)) {
+            return $chosen;
         }
 
-        // 3. Check browser language preferences
-        $locale = $this->getBrowserLocale($request, $availableLocales);
-        if ($locale) {
-            return $locale;
-        }
-
-        // 4. Fallback to default
-        return config('app.locale', 'en');
+        return static::browserLocale($request, $availableLocales) ?? config('app.locale', 'en');
     }
 
     /**
      * Get the best matching locale from browser Accept-Language header.
      */
-    protected function getBrowserLocale(Request $request, array $availableLocales): ?string
+    protected static function browserLocale(Request $request, array $availableLocales): ?string
     {
         $acceptLanguage = $request->header('Accept-Language');
         if (!$acceptLanguage) {

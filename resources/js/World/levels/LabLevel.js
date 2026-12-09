@@ -3,12 +3,15 @@ import { Level } from "./Level.js";
 import { Ecosystem } from "../ecosystem/Ecosystem.js";
 import { createSourceMarkers } from "../components/sourceMarkers.js";
 import { createEcosystemPanel } from "../systems/ecosystemPanel.js";
+import { createLabLabels } from "../systems/labLabels.js";
 
 /** Longest simulated step; bigger deltas (time scale) are split into substeps. */
 const MAX_STEP = 1 / 20;
 const MAX_SUBSTEPS = 24;
 /** Seconds between panel refreshes. */
 const PANEL_EVERY = 0.25;
+/** Label colours per source kind (same as the markers) and for squids. */
+const LABEL_COLORS = { plant: "#35e0c2", predator: "#ff2a3d", drift: "#cfe8ff", avatar: "#fff2b0", squid: "#ffc030" };
 
 /**
  * The ecosystem lab (`/{locale}/lab`, local only): the E0 simulation
@@ -97,6 +100,10 @@ class LabLevel extends Level {
             });
             document.body.append(this.panel.element);
             this.disposables.push(this.panel);
+
+            this.labels = createLabLabels({ camera: this.world.camera });
+            document.body.append(this.labels.element);
+            this.disposables.push(this.labels);
         }
         // For the console: window.__lab.eco is the running simulation.
         if (typeof window !== "undefined") {
@@ -177,6 +184,7 @@ class LabLevel extends Level {
         }
         this.updateSwim(scaled);
         this.markers.update(this.eco.sources);
+        this.#updateLabels();
 
         this.sincePanel += delta;
         if (this.panel && this.sincePanel >= PANEL_EVERY) {
@@ -185,9 +193,25 @@ class LabLevel extends Level {
         }
     }
 
+    /** Food left on every source, a number on every squid (1-based, as in the panel). */
+    #updateLabels() {
+        const labels = this.labels;
+        if (!labels) return;
+        labels.begin();
+        for (const source of this.eco.sources) {
+            if (source.kind === "drift") continue;
+            labels.add(source.x, source.z, source.amount.toFixed(1), LABEL_COLORS[source.kind]);
+        }
+        this.vehicles.forEach((vehicle, i) => {
+            if (!vehicle.active) return;
+            labels.add(vehicle.position.x, vehicle.position.z, String(i + 1), LABEL_COLORS.squid, -16);
+        });
+        labels.end();
+    }
+
     #log(event) {
         if (!this.panel) return;
-        const who = event.squid ? ` #${event.squid.id}` : "";
+        const who = event.squid ? ` #${event.squid.id + 1}` : "";
         const gen = event.generation ? ` gen ${event.generation}` : "";
         this.panel.log(`${Math.round(this.eco.time)}s ${event.type}${who}${gen}`);
     }
@@ -199,6 +223,7 @@ class LabLevel extends Level {
         super.dispose();
         this.eco = null;
         this.panel = null;
+        this.labels = null;
     }
 }
 

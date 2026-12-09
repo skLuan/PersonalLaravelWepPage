@@ -24,14 +24,16 @@ describe('theme', () => {
 
     // Same markup as <x-darkmode-button />, twice (desktop navbar + mobile menu).
     function renderToggles(count = 2) {
-        document.body.innerHTML = Array.from({ length: count }, () => `
-            <label>
-                <input type="checkbox" data-theme-toggle>
-                <span><span data-theme-knob></span></span>
-            </label>`).join('');
+        document.body.innerHTML = Array.from({ length: count }, (_, i) => `
+            <fieldset data-theme-toggle>
+                <span data-theme-knob></span>
+                ${['dark', 'auto', 'light'].map((v) => `<label><input type="radio" name="t${i}" value="${v}"></label>`).join('')}
+            </fieldset>`).join('');
+        const toggles = [...document.querySelectorAll('[data-theme-toggle]')];
         return {
-            inputs: [...document.querySelectorAll('[data-theme-toggle]')],
-            knobs: [...document.querySelectorAll('[data-theme-knob]')],
+            pick: (index, value) => toggles[index].querySelector(`input[value=${value}]`).click(),
+            shown: () => toggles.map((t) => t.querySelector('input:checked')?.value),
+            knobs: () => toggles.map((t) => t.querySelector('[data-theme-knob]').className.trim()),
         };
     }
 
@@ -44,57 +46,101 @@ describe('theme', () => {
         return { win, query };
     }
 
+    afterEach(() => {
+        delete html.dataset.daytime;
+        delete html.dataset.themeMode;
+    });
+
     it('applies the same rule as the inline script in the layout', async () => {
-        const { isDark } = await import('../../../resources/js/darkMode_button.js');
-        expect(isDark('dark', false)).toBe(true);
-        expect(isDark('light', true)).toBe(false);
-        // Filament's admin writes "system"; missing = never chosen. Both follow the OS.
-        expect(isDark('system', true)).toBe(true);
-        expect(isDark('system', false)).toBe(false);
-        expect(isDark(null, true)).toBe(true);
+        const { isDark, daytimeAt, themeMode } = await import('../../../resources/js/darkMode_button.js');
+        expect(isDark('dark', { daytime: 'day' })).toBe(true);
+        expect(isDark('light', { systemDark: true, daytime: 'night' })).toBe(false);
+        // Filament's admin writes "system": follow the OS.
+        expect(isDark('system', { systemDark: true, daytime: 'day' })).toBe(true);
+        expect(isDark('system', { systemDark: false, daytime: 'night' })).toBe(false);
+        // Missing (or anything else) = auto: the hour at entry, whatever the OS says.
+        expect(isDark(null, { systemDark: true, daytime: 'day' })).toBe(false);
+        expect(isDark(null, { systemDark: false, daytime: 'night' })).toBe(true);
+        expect(themeMode('weird')).toBe('auto');
+
+        expect(daytimeAt(new Date(2026, 0, 1, 5, 59))).toBe('night');
+        expect(daytimeAt(new Date(2026, 0, 1, 6, 0))).toBe('day');
+        expect(daytimeAt(new Date(2026, 0, 1, 17, 59))).toBe('day');
+        expect(daytimeAt(new Date(2026, 0, 1, 18, 0))).toBe('night');
     });
 
-    it('shows the current theme on every toggle on load', async () => {
+    it('shows the current mode on every toggle on load', async () => {
         const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
-        html.classList.add('dark');
-        const { inputs, knobs } = renderToggles();
-
+        localStorage.theme = 'dark';
+        const t = renderToggles();
         expect(initThemeToggles(document, fakeWindow().win)).toBe(2);
-        expect(inputs.map((i) => i.checked)).toEqual([true, true]);
-        expect(knobs.map((k) => k.classList.contains('translate-x-8'))).toEqual([false, false]);
+        expect(t.shown()).toEqual(['dark', 'dark']);
+        expect(t.knobs()).toEqual(['', '']);
+
+        localStorage.clear();
+        vi.resetModules();
+        const again = await import('../../../resources/js/darkMode_button.js');
+        const t2 = renderToggles(1);
+        again.initThemeToggles(document, fakeWindow().win);
+        expect(t2.shown()).toEqual(['auto']);
+        expect(t2.knobs()).toEqual(['translate-x-8']);
+        expect(html.dataset.themeMode).toBe('auto');
     });
 
-    it('switches the theme from any toggle, saves it, and keeps the others in sync', async () => {
+    it('switches from any toggle, saves it, keeps the others in sync and announces it', async () => {
         const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
-        const { inputs, knobs } = renderToggles();
+        html.dataset.daytime = 'day';
+        const t = renderToggles();
+        const events = [];
+        document.addEventListener('themechange', (e) => events.push(e.detail));
         initThemeToggles(document, fakeWindow().win);
 
-        inputs[1].click(); // the mobile one
+        t.pick(1, 'dark'); // the mobile one
         expect(dark()).toBe(true);
         expect(localStorage.theme).toBe('dark');
-        expect(inputs[0].checked).toBe(true);
-        expect(knobs.every((k) => !k.classList.contains('translate-x-8'))).toBe(true);
+        expect(t.shown()).toEqual(['dark', 'dark']);
 
-        inputs[0].click();
+        t.pick(0, 'light');
         expect(dark()).toBe(false);
         expect(localStorage.theme).toBe('light');
-        expect(inputs[1].checked).toBe(false);
-        expect(knobs.every((k) => k.classList.contains('translate-x-8'))).toBe(true);
+        expect(t.knobs()).toEqual(['translate-x-16', 'translate-x-16']);
+
+        t.pick(0, 'auto'); // by day: still light, and the key is gone
+        expect(dark()).toBe(false);
+        expect(localStorage.getItem('theme')).toBeNull();
+        expect(t.shown()).toEqual(['auto', 'auto']);
+        expect(events).toEqual([{ mode: 'dark', dark: true }, { mode: 'light', dark: false }]);
     });
 
-    it('follows the OS while there is no explicit choice, but not after one', async () => {
+    it('auto uses the hour at entry and ignores the OS', async () => {
         const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
-        const { inputs } = renderToggles(1);
+        html.dataset.daytime = 'night';
+        const t = renderToggles(1);
+        const { win, query } = fakeWindow(false);
+        localStorage.theme = 'light';
+        initThemeToggles(document, win);
+
+        t.pick(0, 'auto');
+        expect(dark()).toBe(true);
+        query.matches = true;
+        query.dispatchEvent(new Event('change'));
+        expect(dark()).toBe(true);
+    });
+
+    it('follows the OS only for the admin\'s "system", shown as auto', async () => {
+        const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
+        html.dataset.daytime = 'day';
+        const t = renderToggles(1);
         const { win, query } = fakeWindow(false);
         localStorage.theme = 'system';
         initThemeToggles(document, win);
+        expect(t.shown()).toEqual(['auto']);
 
         query.matches = true;
         query.dispatchEvent(new Event('change'));
         expect(dark()).toBe(true);
-        expect(inputs[0].checked).toBe(true);
 
-        inputs[0].click(); // explicit "light"
+        t.pick(0, 'light'); // explicit
         query.matches = true;
         query.dispatchEvent(new Event('change'));
         expect(dark()).toBe(false);
@@ -102,7 +148,8 @@ describe('theme', () => {
 
     it('picks up a theme changed in another tab or in the admin', async () => {
         const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
-        const { inputs } = renderToggles(1);
+        html.dataset.daytime = 'day';
+        const t = renderToggles(1);
         const { win } = fakeWindow(false);
         initThemeToggles(document, win);
 
@@ -110,21 +157,23 @@ describe('theme', () => {
         win.dispatchEvent(Object.assign(new Event('storage'), { key: 'theme' }));
 
         expect(dark()).toBe(true);
-        expect(inputs[0].checked).toBe(true);
+        expect(t.shown()).toEqual(['dark']);
     });
 
     it('works with storage blocked', async () => {
         const { initThemeToggles } = await import('../../../resources/js/darkMode_button.js');
-        const { inputs } = renderToggles(1);
+        const t = renderToggles(1);
         const { win } = fakeWindow(false);
         win.localStorage = {
             getItem() { throw new Error('blocked'); },
             setItem() { throw new Error('blocked'); },
+            removeItem() { throw new Error('blocked'); },
         };
         initThemeToggles(document, win);
 
-        expect(() => inputs[0].click()).not.toThrow();
+        expect(() => t.pick(0, 'dark')).not.toThrow();
         expect(dark()).toBe(true);
+        expect(() => t.pick(0, 'auto')).not.toThrow();
     });
 });
 

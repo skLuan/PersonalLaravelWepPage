@@ -115,7 +115,7 @@ describe('Level switching', () => {
             expect(previous.root.parent).toBeNull();
             expect(previous.entityManager.entities).toHaveLength(0);
             expect(world.scene.children).toHaveLength(baseChildren);
-            expect(world.loop.updatables).toEqual([world.pointer, world.level, world.submarine, world.food]);
+            expect(world.loop.updatables).toEqual([world.pointer, world.level, world.submarine, world.food, world.daylight]);
         }
         world.dispose();
     });
@@ -278,6 +278,65 @@ describe('Submarine food', () => {
         expect(squid.stateController.feeding).toBe(false);
         expect(squid.stateController.behaviors.cohesion.active).toBe(true); // back to orbiting the pointer
         world.dispose();
+    });
+});
+
+describe('Day and night', () => {
+    const html = document.documentElement;
+    const setTheme = (dark) => {
+        html.classList.toggle('dark', dark);
+        document.dispatchEvent(new CustomEvent('themechange', { detail: { mode: dark ? 'dark' : 'light', dark } }));
+    };
+    afterEach(() => html.classList.remove('dark'));
+
+    it('day: full lights and visible shafts; night: dim lights, no shafts, glowing squids', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(HomeLevel);
+        const { daylight } = world;
+        expect(daylight.night).toBe(false);
+        expect(daylight.lights.directional.intensity).toBe(8);
+        expect(daylight.shafts.material.uniforms.uOpacity.value).toBeGreaterThan(0);
+
+        setTheme(true);
+        for (let i = 0; i < 120; i++) world.loop.updatables.forEach((u) => u.tick(1 / 30));
+        expect(daylight.night).toBe(true);
+        expect(daylight.lights.directional.intensity).toBeLessThan(3);
+        expect(daylight.shafts.material.uniforms.uOpacity.value).toBeLessThan(0.01);
+        expect(Math.max(...level.vehicles.map((v) => v.glow))).toBeGreaterThan(0.2);
+
+        setTheme(false);
+        for (let i = 0; i < 120; i++) world.loop.updatables.forEach((u) => u.tick(1 / 30));
+        expect(level.vehicles.every((v) => v.glow < 0.02)).toBe(true);
+        world.dispose();
+    });
+
+    it('applies at once when nothing animates (reduced motion / stopped loop)', async () => {
+        const world = makeWorld();
+        await world.loadLevel(HomeLevel);
+        setTheme(true);
+        expect(world.daylight.lights.hemisphere.intensity).toBeCloseTo(0.35);
+        world.dispose();
+    });
+
+    it('leaves the portfolio as it was: day lighting, no shafts, no glow', async () => {
+        html.classList.add('dark');
+        const world = makeWorld();
+        const level = await world.loadLevel(PortfolioLevel);
+        expect(world.daylight.night).toBe(false);
+        expect(world.daylight.lights.directional.intensity).toBe(8);
+        expect(world.daylight.lights.hemisphere.intensity).toBe(1);
+        expect(world.daylight.shafts.material.uniforms.uOpacity.value).toBe(0);
+        for (let i = 0; i < 30; i++) level.tick(1 / 30);
+        world.dispose();
+    });
+
+    it('frees the shafts with the world', async () => {
+        const world = makeWorld();
+        const { material } = world.daylight.shafts;
+        const disposed = vi.fn();
+        material.addEventListener('dispose', disposed);
+        world.dispose();
+        expect(disposed).toHaveBeenCalled();
     });
 });
 

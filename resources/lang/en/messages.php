@@ -51,7 +51,10 @@ return [
     'a11y.footer_nav' => 'Footer navigation',
     'a11y.sections' => 'Site sections',
     'a11y.back_to_top' => 'Back to top',
-    'a11y.dark_mode' => 'Dark mode',
+    'a11y.theme' => 'Theme',
+    'theme.dark' => 'Dark',
+    'theme.auto' => 'Auto: day or night by your clock',
+    'theme.light' => 'Light',
 
     // Common
     'loading' => 'Loading...',

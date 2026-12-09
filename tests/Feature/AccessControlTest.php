@@ -62,7 +62,7 @@ class AccessControlTest extends TestCase
 
     public function test_portfolio_only_exposes_index(): void
     {
-        $this->get('/portfolio')->assertOk();
+        $this->get('/portfolio')->assertRedirect('/en/portfolio');
         $this->get('/es/portfolio')->assertOk();
         $this->get('/es/portfolio/create')->assertNotFound();
     }

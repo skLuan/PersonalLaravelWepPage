@@ -30,6 +30,9 @@ class PortfolioLevel extends Level {
         ...Level.config,
         pathColor: "#101828",
         showPath: false,
+        // Kept as the reference look (Luan, 2026-12-08): no day/night here,
+        // Ping has its own theme handling (setTheme below).
+        dayNight: false,
         // Wide screens: the open water right of the headline. Phones: above it.
         waypoints: [
             { x: 34, y: 0, z: -34 },

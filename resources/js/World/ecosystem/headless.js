@@ -31,7 +31,9 @@ function moveSquids(eco, dt, baseSpeed = 3) {
  * @param {object} [options.config] overrides of ECOSYSTEM_CONFIG
  * @param {number} [options.baseSpeed]
  * @param {(t: number) => {x: number, z: number}} [options.avatarAt] the visitor's pointer over time
- * @param {{minX: number, maxX: number, minZ: number, maxZ: number}} [options.view]
+ * @param {object|((avatar: {x: number, z: number}) => object)} [options.view] the visible
+ *   rect {minX, maxX, minZ, maxZ}, or a function of the avatar; by default it
+ *   follows the avatar's z like the camera follows the scroll
  * @param {(eco: Ecosystem) => void} [options.setup] add plants, predators…
  * @param {number} [options.sampleEvery] seconds between timeline samples
  */
@@ -42,13 +44,15 @@ function runHeadless({
     config = {},
     baseSpeed = 3,
     avatarAt = () => ({ x: 0, z: 0 }),
-    view = { minX: -60, maxX: 60, minZ: -44, maxZ: 44 },
+    view = (avatar) => ({ minX: -60, maxX: 60, minZ: avatar.z - 44, maxZ: avatar.z + 44 }),
     setup = () => {},
     sampleEvery = 10,
 } = {}) {
     const start = avatarAt(0);
     const eco = new Ecosystem({ seed, config, avatar: start });
-    eco.setView(view);
+    const viewFor = typeof view === "function" ? view : () => view;
+    const rect = { ...viewFor(start) };
+    eco.setView(rect);
     setup(eco);
 
     const counts = {};
@@ -57,6 +61,7 @@ function runHeadless({
     for (let t = 0; t < seconds; t += dt) {
         const avatar = avatarAt(t);
         eco.setAvatar(avatar.x, avatar.z);
+        Object.assign(rect, viewFor(avatar));
         moveSquids(eco, dt, baseSpeed);
         for (const event of eco.step(dt)) counts[event.type] = (counts[event.type] ?? 0) + 1;
         if (t >= nextSample) {

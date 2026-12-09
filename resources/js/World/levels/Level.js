@@ -21,6 +21,8 @@ class Level {
 
     static config = {
         pathColor: "#ffffff",
+        /** Follow the page's day/night (systems/Daylight.js): shafts by day, glowing squids by night. */
+        dayNight: true,
         /** @type {{x: number, y: number, z: number}[]} */
         waypoints: [],
         /** Optional waypoints for viewports up to `narrowMaxWidth` px wide. */
@@ -191,6 +193,15 @@ class Level {
         for (const vehicle of this.vehicles) {
             const target = Math.min(vehicle.getSpeed() / vehicle.maxSpeed, 1);
             vehicle.swim += (target - vehicle.swim) * ease;
+        }
+
+        // Night: bioluminescence, each squid pulsing on its own beat (Daylight.glow is 0 by day).
+        if (this.config.dayNight !== false) {
+            const glow = this.world.daylight?.glow ?? 0;
+            const time = this.swim.uTime.value;
+            this.vehicles.forEach((vehicle, i) => {
+                vehicle.glow = glow * (0.65 + 0.35 * Math.sin(time * 1.3 + i * 2.1));
+            });
         }
     }
 

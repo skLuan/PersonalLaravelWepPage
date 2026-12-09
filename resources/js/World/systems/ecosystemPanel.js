@@ -15,6 +15,12 @@ const SLIDERS = [
     ["plant regrowth /s", "sources.plant.regen", 0, 0.3, 0.01],
     ["catch chance", "sources.predator.catchChance", 0, 1, 0.05],
     ["leash", "school.leash", 10, 80, 1],
+    ["school eats below", "hunger.seekBelow", 0.2, 0.9, 0.05],
+    ["plant food", "sources.plant.capacity", 1, 12, 0.5],
+    ["lure pull ×", "forage.lureWeight", 0.5, 4, 0.1],
+    ["predator food", "sources.predator.capacity", 0.1, 2, 0.1],
+    ["breed after s", "population.breedAfter", 5, 120, 5],
+    ["star dust every s", "sources.drift.spawnEvery", 1, 20, 1],
 ];
 
 const get = (object, path) => path.split(".").reduce((o, key) => o[key], object);
@@ -73,7 +79,8 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
         </div>
         <pre data-stats style="margin:8px 0;white-space:pre-wrap;font:inherit"></pre>
         <div data-squids></div>
-        <details style="margin-top:8px"><summary>rules</summary><div data-sliders></div></details>
+        <details style="margin-top:8px"><summary>rules</summary><div data-sliders></div>
+            <button type="button" data-copy style="margin-top:6px">copy rules</button></details>
         <pre data-log style="margin:8px 0 0;white-space:pre-wrap;font:inherit;color:#9aa"></pre>`;
     for (const button of root.querySelectorAll("button")) {
         Object.assign(button.style, { background: "#1b2333", color: "inherit", border: "1px solid #333", borderRadius: "4px", padding: "0 6px", cursor: "pointer" });
@@ -85,7 +92,7 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
     const rows = eco.squids.map(() => {
         const row = doc.createElement("div");
         row.style.cssText = "display:flex;align-items:center;gap:6px;height:14px";
-        row.innerHTML = `<span style="width:52px"></span><span style="flex:1;height:6px;background:#222;border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:0"></span></span>`;
+        row.innerHTML = `<span style="width:78px"></span><span style="flex:1;height:6px;background:#222;border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:0"></span></span>`;
         squidsBox.append(row);
         return { label: row.firstChild, bar: row.lastChild.firstChild };
     });
@@ -138,6 +145,21 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
 
     const lines = [];
 
+    /** The slider values as JSON (`{ "hunger.eatRate": 0.13, … }`), to paste back as defaults. */
+    const rulesJson = () =>
+        JSON.stringify(Object.fromEntries(SLIDERS.map(([, path]) => [path, Math.round(get(getEco().config, path) * 1e4) / 1e4])), null, 1);
+    root.querySelector("[data-copy]").addEventListener(
+        "click",
+        () => {
+            const json = rulesJson();
+            doc.defaultView?.navigator?.clipboard?.writeText(json).catch(() => {});
+            console.info("[lab] rules", json);
+            lines.unshift("rules copied (also in the console)");
+            lines.length = Math.min(lines.length, 6);
+        },
+        { signal }
+    );
+
     return {
         element: root,
         /** Rewrite the readouts (call a few times per second). */
@@ -152,7 +174,7 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
             current.squids.forEach((squid, i) => {
                 const row = rows[i];
                 if (!row) return;
-                row.label.textContent = squid.alive ? squid.state : squid.cause ?? "—";
+                row.label.textContent = `${i + 1} ${squid.alive ? (squid.returning ? "return" : squid.state) : squid.cause ?? "—"}`;
                 row.label.style.color = STATE_COLORS[squid.state] ?? "#888";
                 row.bar.style.width = `${Math.round((squid.alive ? squid.hunger : 0) * 100)}%`;
                 row.bar.style.background = squid.hunger < current.config.hunger.hungryAt ? "#ff2a3d" : "#35e0c2";
@@ -169,6 +191,7 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
             sliders.forEach((sync) => sync());
             root.querySelector("[data-max]").value = String(getEco().config.population.maxAlive);
         },
+        rulesJson,
         dispose() {
             root.remove();
         },

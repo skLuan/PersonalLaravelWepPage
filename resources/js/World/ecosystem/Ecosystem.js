@@ -1,9 +1,10 @@
 import { createRandom } from "./random.js";
 
 /**
- * Tuning for the ecosystem (docs/ecosystem.md). Every number here is a first
- * guess, meant to be calibrated with the lab level (`/lab`) and the headless
- * runner (ecosystem/headless.js). Units: world units (the squids' y = 0
+ * Tuning for the ecosystem (docs/ecosystem.md), calibrated with the lab level
+ * (`/lab`) and the headless runner (ecosystem/headless.js). Base set by Luan
+ * in the lab on 2026-12-08 (eatRate, avatar emit, plant regen, catchChance,
+ * leash); the rest are still first guesses. Units: world units (the squids' y = 0
  * plane), seconds, and "food", where 1 food fills one squid's hunger from
  * empty to full.
  */
@@ -27,7 +28,7 @@ const ECOSYSTEM_CONFIG = {
         /** Each squid's drain is scaled by a random factor in 1 ± this, so some get hungry first. */
         drainSpread: 0.3,
         /** Food a squid eats per second while at a source. */
-        eatRate: 0.08,
+        eatRate: 0.13,
         /** The school goes for food when its average hunger drops below this. */
         seekBelow: 0.6,
         /** …and stays until every member is above this (or the source runs low). */
@@ -41,7 +42,7 @@ const ECOSYSTEM_CONFIG = {
     },
     school: {
         /** Sources farther than this from the avatar are never picked: the school stays with the visitor. */
-        leash: 35,
+        leash: 25,
         /** A source needs this much food to be worth moving the school to. */
         minAmount: 0.8,
         /** The school leaves a source below this fraction of its capacity. */
@@ -51,6 +52,13 @@ const ECOSYSTEM_CONFIG = {
         avatarRing: 9,
         /** Radians per second the ring turns (the school circles). */
         spin: 0.25,
+        /**
+         * Food is only picked inside the view grown by this margin: the
+         * candidates follow the viewport while scrolling.
+         */
+        viewMargin: 4,
+        /** A squid this far outside the view swims back to the avatar (Luan, 2026-12-08). */
+        offscreen: 2,
     },
     forage: {
         /** How far a hungry squid looks for food on its own. */
@@ -60,23 +68,38 @@ const ECOSYSTEM_CONFIG = {
         /** A lost squid rejoins when the avatar comes this close (more than the leash, so the school's own plants never count as lost). */
         rejoinDistance: 40,
         /** Predator lures look this many times closer than they are. */
-        lureWeight: 1.5,
+        lureWeight: 2,
         /** Seconds between a lost squid's new wander points. */
         wanderEvery: 4,
     },
     /** Speed multipliers (the level's squid maxSpeed is 1). */
-    speed: { idle: 0.8, travel: 1, hungry: 1.5, lost: 0.7 },
+    speed: {
+        idle: 0.8,
+        travel: 1,
+        hungry: 1.5,
+        lost: 0.7,
+        /**
+         * Keeping up with a fast scroll. A school or foraging squid farther than
+         * `catchUpFrom` from the avatar speeds up by `catchUpPerUnit` per unit
+         * beyond it; an off-screen one gets at least `catchUp` plus that per
+         * unit outside the view. Never above `catchUpMax`.
+         */
+        catchUpFrom: 12,
+        catchUp: 2,
+        catchUpPerUnit: 0.3,
+        catchUpMax: 8,
+    },
     sources: {
         /**
          * The visitor's light: always emitting plankton, enough to keep a full
          * school (10) alive, but only a snack: it fills a squid up to `fillsTo`.
          * Real meals come from plants.
          */
-        avatar: { capacity: 1, emit: 0.2, reach: 12, fillsTo: 0.45 },
+        avatar: { capacity: 1, emit: 0.47, reach: 12, fillsTo: 0.45 },
         /** Bioluminescent plants: a good meal (~10 s for 5 squids), then they regrow. */
-        plant: { capacity: 4, regen: 0.05, reach: 5 },
+        plant: { capacity: 4, regen: 0.04, reach: 5 },
         /** Predator lights: a little plankton, and a chance to catch whoever comes. */
-        predator: { capacity: 0.5, regen: 0.02, reach: 3, catchChance: 0.4 },
+        predator: { capacity: 0.5, regen: 0.02, reach: 3, catchChance: 0.5 },
         /** Drifting plankton ("star dust") that appears outside the view. */
         drift: { capacity: 0.4, reach: 3, max: 12, spawnEvery: 4, life: 40, speed: 0.6, band: 20 },
     },
@@ -149,6 +172,8 @@ class Ecosystem {
             cause: null,
             target: { x: avatar.x, z: avatar.z },
             speed: 1,
+            /** Off screen and swimming back to the avatar. */
+            returning: false,
         }));
         for (let i = 0; i < Math.min(start, slots); i++) this.#revive(this.squids[i], avatar, 6);
     }
@@ -269,7 +294,7 @@ class Ecosystem {
         this.#chooseSchoolSource();
         for (const squid of this.squids) if (squid.alive) this.#updateSquid(squid, dt, events);
         this.#eat(dt);
-        this.#steer();
+        this.#steer(events);
         this.#updatePopulation(dt, events);
         return events;
     }
@@ -292,6 +317,19 @@ class Ecosystem {
             this.driftTimer -= drift.spawnEvery;
             if (this.sources.filter((s) => s.kind === "drift").length < drift.max) this.#spawnDrift();
         }
+    }
+
+    /** How far a point is outside the view (0 inside, or with no view). */
+    outsideView(point) {
+        if (!this.view) return 0;
+        const { minX, maxX, minZ, maxZ } = this.view;
+        const dx = Math.max(minX - point.x, 0, point.x - maxX);
+        const dz = Math.max(minZ - point.z, 0, point.z - maxZ);
+        return Math.hypot(dx, dz);
+    }
+
+    #inView(point) {
+        return this.outsideView(point) <= this.config.school.viewMargin;
     }
 
     #tooFarOut(source) {
@@ -352,7 +390,7 @@ class Ecosystem {
                 !allFull &&
                 current.amount >= current.capacity * leaveBelow &&
                 distance(current, this.avatar) <= leash;
-            if (stay) return;
+            if (stay && this.#inView(current)) return;
         }
         if (average >= seekBelow || allFull) {
             this.schoolSource = this.avatar;
@@ -362,7 +400,7 @@ class Ecosystem {
         let best = this.avatar;
         let bestScore = 0;
         for (const source of this.sources) {
-            if (source.kind !== "plant" || source.amount < minAmount) continue;
+            if (source.kind !== "plant" || source.amount < minAmount || !this.#inView(source)) continue;
             const away = distance(source, this.avatar);
             if (away > leash) continue;
             const score = source.amount / (1 + away / 20);
@@ -438,7 +476,7 @@ class Ecosystem {
         let best = null;
         let bestDistance = radius;
         for (const source of this.sources) {
-            if (source === this.avatar || source.amount < 0.1) continue;
+            if (source === this.avatar || source.amount < 0.1 || !this.#inView(source)) continue;
             const d = distance(squid, source) / (source.kind === "predator" ? lureWeight : 1);
             if (d < bestDistance) {
                 best = source;
@@ -463,7 +501,7 @@ class Ecosystem {
     }
 
     /** Each squid's target point and speed for the level to steer to. */
-    #steer() {
+    #steer(events) {
         const { ring, avatarRing, spin } = this.config.school;
         const { speed } = this.config;
         const members = this.squids.filter((squid) => squid.alive && squid.state === "school");
@@ -483,6 +521,30 @@ class Ecosystem {
             squid.target.x = goal.x;
             squid.target.z = goal.z;
             squid.speed = squid.state === "lost" && !squid.source ? speed.lost : speed.hungry;
+        }
+
+        // Off screen (e.g. after a fast scroll): back to the avatar, faster the farther out.
+        // School and foraging squids lagging behind the avatar speed up too, so they stay on screen.
+        const { offscreen } = this.config.school;
+        for (const squid of this.squids) {
+            if (squid.alive && (squid.state === "school" || squid.state === "forage")) {
+                const lag = distance(squid, this.avatar) - speed.catchUpFrom;
+                if (lag > 0) squid.speed = Math.max(squid.speed, Math.min(speed.catchUpMax, 1 + lag * speed.catchUpPerUnit));
+            }
+            const outside = squid.alive ? this.outsideView(squid) : 0;
+            const returning = outside > offscreen;
+            if (returning) {
+                if (!squid.returning) events.push({ type: "return", squid });
+                if (squid.state === "lost") events.push({ type: "found", squid });
+                if (squid.state !== "school") {
+                    squid.state = "school";
+                    squid.source = this.schoolSource;
+                }
+                squid.target.x = this.avatar.x;
+                squid.target.z = this.avatar.z;
+                squid.speed = Math.min(speed.catchUpMax, Math.max(squid.speed, speed.catchUp + outside * speed.catchUpPerUnit));
+            }
+            squid.returning = returning;
         }
     }
 
@@ -533,6 +595,7 @@ class Ecosystem {
         squid.eating = false;
         squid.rolledOn = null;
         squid.cause = null;
+        squid.returning = false;
         squid.target.x = squid.x;
         squid.target.z = squid.z;
     }

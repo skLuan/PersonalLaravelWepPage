@@ -22,9 +22,10 @@ class SeoTest extends TestCase
         $this->assertStringContainsString('hreflang="es"', $html);
     }
 
-    public function test_unprefixed_home_points_its_canonical_to_the_localized_url(): void
+    public function test_unprefixed_home_redirects_to_the_localized_url(): void
     {
-        $this->get('/')->assertOk()->assertSee('rel="canonical"', false);
+        $this->get('/')->assertRedirect('/en')->assertHeader('Vary', 'Accept-Language, Cookie');
+        $this->get('/en')->assertOk()->assertSee('rel="canonical"', false);
     }
 
     public function test_robots_txt_lists_the_sitemap(): void
