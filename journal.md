@@ -29,6 +29,31 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08 (6): Lab numbers as base, more sliders, E1 three-state theme
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's lab numbers (tuned at 4×) become the defaults; continue the plan.
+
+### Done
+- `ECOSYSTEM_CONFIG`: eatRate 0.08→0.13, avatar emit 0.2→0.47, plant regen 0.05→0.04, catchChance 0.4→0.7, leash 35→25 (Luan: plants regrew faster than the school ate).
+- Lab panel: sliders for seekBelow, plant food, lure pull, predator food, breedAfter, star dust; **copy rules** button (JSON to clipboard + console) so tuned values can be pasted back.
+- **E1:** `<x-darkmode-button />` is now a dark · auto · light radio switch. Auto = local hour at entry (inline script writes `<html data-daytime>`), stored as *no* `localStorage.theme`; Filament's `"system"` still follows the OS and shows as auto. `darkMode_button.js` exports `isDark`, `themeMode`, `daytimeAt`, fires `themechange`. Strings `a11y.theme`, `theme.{dark,auto,light}` (en/es); `a11y.dark_mode` removed (unused).
+
+### ✅ Works (verified)
+- `npm test`: 10 files passed (theme tests rewritten: rule table, hour edges 05:59/06:00/17:59/18:00, sync, events, OS only for "system", storage event, blocked storage).
+- `php artisan test`: 87 passed, 1 failed (known sitemap).
+- Browser (`http://localhost:8091`, throwaway container): at 23:00 with no key → dark, switch on auto; clicking Light saves `"light"`, both switches move, page turns light; mobile header (375 px) fits the wider switch.
+- `npm run calibrate` with the new base: 5 squids keep everyone in every scenario except **fast scroll (generation 5, 21 caught)**; 10 squids: + predators 6 caught, fast scroll 38 caught.
+
+### ❔ Not verified
+- The Filament admin with the key missing (it uses its own default; not opened).
+- Memory tests not rerun (no 3D change this entry besides the panel).
+
+### Next
+- E0b open questions for Luan (fast scroll, meal length, predators, breeding).
+- E2: World reads `html.dark` / `data-daytime` and listens to `themechange`.
+
+---
+
 ## 2026-12-08 (5): E0, the ecosystem simulation + lab
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: start E0 (simulation, calibrate by running it). Portfolio untouched: new work goes into its own level and link.

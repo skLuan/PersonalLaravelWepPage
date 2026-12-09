@@ -51,6 +51,8 @@ Check every new mechanic against this rule.
 - Day/night changes the world: light shafts, how far light reaches, which
   creatures show, how strong bioluminescence looks.
 - **Day is 06:00–18:00** local time; the rest is night.
+- Stored as: auto = no `localStorage.theme`; `"light"`/`"dark"` = chosen;
+  `"system"` (only the Filament admin writes it) = the OS, shown as auto.
 - Open: how this coexists with Filament, which shares `localStorage.theme` and
   reads `system` as "follow the OS".
 

@@ -51,7 +51,10 @@ return [
     'a11y.footer_nav' => 'Navegación del pie de página',
     'a11y.sections' => 'Secciones del sitio',
     'a11y.back_to_top' => 'Volver arriba',
-    'a11y.dark_mode' => 'Modo oscuro',
+    'a11y.theme' => 'Tema',
+    'theme.dark' => 'Oscuro',
+    'theme.auto' => 'Auto: día o noche según tu hora',
+    'theme.light' => 'Claro',
 
     // Common
     'loading' => 'Cargando...',

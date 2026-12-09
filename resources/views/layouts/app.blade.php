@@ -11,15 +11,17 @@
         :alternates="$alternates ?? null" :image="$image ?? null" :type="$ogType ?? 'website'" :robots="$robots ?? null" :schema="$schema ?? null" />
 
     <script>
-        // Apply the theme before paint. localStorage.theme is shared with the
-        // Filament admin: "dark" | "light" | "system" (or missing) = follow the OS.
-        // Keep in sync with resources/js/darkMode_button.js.
+        // Apply the theme before paint (keep in sync with resources/js/darkMode_button.js).
+        // localStorage.theme: "dark" | "light" = chosen; "system" (Filament admin) = the OS;
+        // missing = auto: the local hour at entry, 06:00-18:00 day (light), else night (dark).
         (function () {
-            var theme = null;
+            var html = document.documentElement, theme = null, hour = new Date().getHours();
             try { theme = localStorage.getItem("theme"); } catch (e) {}
-            var dark = theme === "dark" ||
-                (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-            document.documentElement.classList.toggle("dark", dark);
+            html.dataset.daytime = hour >= 6 && hour < 18 ? "day" : "night";
+            var dark = theme === "dark" || (theme !== "light" && (theme === "system"
+                ? window.matchMedia("(prefers-color-scheme: dark)").matches
+                : html.dataset.daytime === "night"));
+            html.classList.toggle("dark", dark);
         })();
     </script>
 
