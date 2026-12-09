@@ -17,32 +17,35 @@
         </p>
     </section>
 
-    <div class="skl-glass relative z-10">
-      <div class="mx-auto max-w-[1120px] px-5 pb-24 pt-10 sm:px-8 lg:pt-14">
-        <p class="max-w-[58ch] p-0 font-skl-reading text-lg leading-[1.75] tracking-normal skl-muted lg:text-xl lg:leading-[1.75]">
-            {{ __('messages.home.subtitle') }}
-        </p>
+    {{-- Separate panes of glass, not one sheet: the open sea between and
+         beside them leaves room to see the squids. --}}
+    <div class="relative z-10 mx-auto max-w-[1120px] px-5 pb-24 sm:px-8">
+        <div class="skl-glass skl-glass-card max-w-[46rem] px-5 py-7 sm:px-8 lg:px-10 lg:py-9">
+            <p class="max-w-[58ch] p-0 font-skl-reading text-lg leading-[1.75] tracking-normal skl-muted lg:text-xl lg:leading-[1.75]">
+                {{ __('messages.home.subtitle') }}
+            </p>
+        </div>
 
-        <div class="mt-12 grid gap-14 border-t skl-rule pt-10 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-20">
+        <div class="mt-20 grid items-start gap-20 lg:mt-28 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
             <section aria-labelledby="home-latest" class="px-0">
-                <h2 id="home-latest" class="p-0 font-skl-titles text-2xl font-bold">
+                <h2 id="home-latest" class="p-0 px-1 font-skl-titles text-2xl font-bold">
                     <a href="{{ route('blog.index') }}" class="skl-plain hover:text-skl-pink dark:hover:text-skl-yellow">{{ __('messages.home.latest_posts') }}</a>
                 </h2>
                 @if ($latestPosts->isEmpty())
-                    <p class="mt-4 p-0 text-base skl-muted">{{ __('blog.empty') }}</p>
+                    <p class="mt-4 p-0 px-1 text-base skl-muted">{{ __('blog.empty') }}</p>
                 @else
-                    <ol class="mt-2 list-none p-0">
+                    <ol class="mt-6 list-none space-y-8 p-0 lg:space-y-10">
                         @foreach ($latestPosts as $post)
-                            <li>@include('blog.partials.post-card', ['headingLevel' => 3, 'compact' => true])</li>
+                            <li>@include('blog.partials.post-card', ['headingLevel' => 3, 'compact' => true, 'card' => true])</li>
                         @endforeach
                     </ol>
-                    <p class="mt-6 p-0 font-skl-titles text-base">
+                    <p class="mt-8 p-0 px-1 font-skl-titles text-base">
                         <a href="{{ route('blog.index') }}" class="skl-link">{{ __('messages.home.all_posts') }}</a>
                     </p>
                 @endif
             </section>
 
-            <section aria-labelledby="home-portfolio" class="px-0">
+            <section aria-labelledby="home-portfolio" class="skl-glass skl-glass-card px-6 py-7 lg:mt-14 lg:px-8">
                 <h2 id="home-portfolio" class="p-0 font-skl-titles text-2xl font-bold">{{ __('messages.nav.portfolio') }}</h2>
                 <p class="mt-4 p-0 font-skl-reading text-lg leading-relaxed tracking-normal skl-muted">{{ __('messages.home.portfolio_line') }}</p>
                 <a href="{{ route('portfolio') }}"
@@ -51,6 +54,5 @@
                 </a>
             </section>
         </div>
-      </div>
     </div>
 @endsection

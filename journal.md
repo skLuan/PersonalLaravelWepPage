@@ -29,6 +29,187 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08 (5): E0, the ecosystem simulation + lab
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: start E0 (simulation, calibrate by running it). Portfolio untouched: new work goes into its own level and link.
+
+### Done
+- `resources/js/World/ecosystem/`: `Ecosystem.js` (rules, `ECOSYSTEM_CONFIG`), `headless.js` (`moveSquids`, `runHeadless`), `random.js` (mulberry32). Rules as in docs/ecosystem.md; two calibrations made while probing: the avatar's plankton is a **snack** (fills a squid only to 0.45; with a full meal nobody was ever hungry), and `rejoinDistance` (40) is larger than the leash (35) so squids at the school's own plants don't flip lost/found.
+- `npm run calibrate` (`tests/js/calibrate-ecosystem.mjs`): table of 5/10 squids × avatar only / two plants / + predators / slow scroll / fast scroll.
+- `LabLevel` (`/{locale}/lab`, local/testing only, `noindex`): the sim drives 10 squid slots (dead hidden), placeholder dots per source kind (`sourceMarkers.js`, InstancedMesh), DOM panel (`ecosystemPanel.js`: stats, hunger bars, sliders, 0/1/4/16×, seed, restart, max alive), sub pellets paused while loaded, `window.__lab` for the console. `Level.updateSwim()` extracted from `tick()` (no behaviour change).
+- Bug found and fixed in the browser: sources copied their numbers at creation, so the sliders didn't reach them → `eco.refreshSources()`.
+- Tests: `ecosystem.test.js` (12), `lab.test.js` (5), `LabPageTest.php`, memory spec covers `lab`. Docs: architecture (tree, lab, route), development (calibrate), CLAUDE.md, plan (E0 ticked, E0b calibrate added).
+
+### ✅ Works (verified)
+- `npm test`: **10 files passed**. `npm run test:memory` (Playwright 1.49.1 container): **8 passed**, lab steady state 0 GL objects / 0 listeners left, +0.27 MB heap.
+- `php artisan test` (one-off container, `testing` DB): **87 passed, 1 failed** = the known sitemap bug.
+- In the built-in browser at `http://localhost:8091/en/lab` (throwaway container `luane-eco-app` serving this worktree with `npm run build` assets): squids follow the yellow-white avatar dot, cyan plants / red lures / pale drift visible, panel updates, 16× works. At 16× for ~170 s: one squid foraging at the only plant inside the leash (0.69 food, under `minAmount` 0.8), the rest snacking at the avatar — the rules as written.
+- First calibration table (1200 s, seed 1): 5 squids lose nobody except 1 caught in "fast scroll"; 10 squids lose 3–7 depending on the scenario.
+
+### ❔ Not verified
+- Real GPU, phones/touch, the dark/light theme of the panel (it is always dark).
+- Whether the numbers *feel* right: that is E0b, with Luan.
+
+### Next
+- E0b: Luan plays the lab and we set targets; then E1/E2 (theme + day/night).
+- Stop the container when done: `docker rm -f luane-eco-app`.
+
+---
+
+## 2026-12-08 (4): More ecosystem decisions
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** record Luan's answers to the open questions (docs only).
+
+### Done
+- `docs/ecosystem.md` and plan Phase 2b updated: avatar = comb jelly; day 06:00–18:00; red predator lights; long absence raises predators on every level; squid cap 10 (performance test later); "read" = end reached + `words / 450 wpm` with a floor; three nest checkpoints per page (top, middle, end) that give points, plus hidden points (scroll patterns, touching a nebula); points buy the later mechanics; home tutorial (squids + food near the header, then three post seeds with speech bubbles); reset button in the menu; sound later. Scenery exploration is allowed under the indirect-play rule; creatures are never touched.
+- Found that `/{locale}/privacy-policy` already exists (Clarity, GA, cookies) but is English-only and hard-coded; plan item E9b adds the ecosystem storage and translation.
+
+### ❔ Not verified
+- The 450 wpm threshold and the ~240 wpm average are from general knowledge, not measured on this blog.
+
+### Next
+- E0: simulation core + debug panel, then calibrate.
+
+---
+
+## 2026-12-08 (3): Ecosystem design + consolidating the 3D branches
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` (worktree, from `3d`) · **Goal:** Luan: talk through the next 3D stage (an indirectly-played ecosystem), write the decisions down, and consolidate the parallel 3D work first.
+
+### Done
+- Fast-forwarded to `3d` (`91166d0`). Brought in, as two commits, the uncommitted work of two other worktrees (their folders were left untouched):
+  - **Ping portfolio** (`portfolio-interactive-ocean-space`, session idle, its entry below): applied with 3-way merge. On `3d` the sub patrols and the squids orbit the pointer, so `config.submarinePark` became `config.pointerPark` → `PointerTarget.parkSpot`, and `PortfolioLevel` now shifts the sub's patrol path with the camera (the squids' per-vehicle paths no longer exist). Its test checks `orbit` instead of `follow`.
+  - **Submarine food** (Kilo worktree `implement-squid-food-mechanic-and-halo-movement`, last touched 2026-12-03): `FoodDropper` + `Level.feed()` + `VehicleStateController.setFood()`, rewritten on top of the orbit (food overrides orbit/wander; `aim()` leaves a feeding squid alone). First pellet now drops on the first tick. Also its Vitest Windows fix (`fileURLToPath`). Left out: the halo that flashed ahead to the pointer.
+- New `docs/ecosystem.md` (game design "La Fosa"), plan Phase 2b (E0–E14), architecture updated (food, `pointerPark`).
+- Medium check (web search): writers can import a CSV/TXT list and export existing lists; new subscribers' emails are no longer shared; no public API found.
+
+### ✅ Works (verified)
+- `npm test` (Node 22 on Windows): **8 files passed**, 86 tests.
+- `npm run test:memory` in `mcr.microsoft.com/playwright:v1.49.1-noble` (fresh `npm ci` in an anonymous volume): **7 passed**. The first run failed with +3 WebGL buffers on all three steady-state tests: the pellet geometry uploaded with the first drop at 3 s, after the baseline. Dropping on the first tick fixed it.
+- `php artisan test` in a one-off `luane-app:dev` container on this worktree (vendor volume `luane_vendor`, DB forced to `testing` by `phpunit.xml`): **86 passed, 1 failed** = the known sitemap `short_open_tag` bug.
+
+### ❌ Broken / not working
+- Sitemap test, pre-existing (plan Phase 2).
+
+### ❔ Not verified
+- Nothing looked at in a browser: how the food from the patrolling sub mixes with the pointer orbit (squids leave the pointer for pellets within 70 units, 2.5× faster), and Ping on top of `3d`'s orbit. Tune in `Level.config.food` / `FoodDropper.js`.
+- `.env` was copied from the main checkout into this worktree (gitignored) to run the PHP tests.
+- The other two worktrees still hold their uncommitted copies; they were not cleaned up.
+
+### Next
+- Luan reviews the consolidated branch live, then merges it into `3d` (or replaces `3d` with it).
+- Start Phase 2b with E0 (simulation core) + E1/E2 (theme and day/night).
+
+---
+
+
+## 2026-12-08 (2): Glass panes on blog index, category and search
+
+**Branch:** `3d` · **Goal:** Luan: same panes as home on the blog lists.
+
+### Done
+- `blog/index.blade.php` (index + category) and `blog/search.blade.php`: no full-width `.skl-glass` sheet; each post is a pane (`post-card` `'card' => true`), 2–2.5 rem apart; the empty-state message is a pane too; pagination and RSS link sit on the open sea. The lead post's cover is `rounded-lg` inside its pane.
+- Footer: `Â©` → `©` (mojibake from `46cde42`, **also live on `main`/production**).
+- Docs: architecture.md, CLAUDE.md, plan.md.
+
+### ✅ Works (verified)
+- `php artisan test`: 81 passed, 1 failed (known `SeoTest` sitemap).
+- Playwright screenshots (SwiftShader, scratch script): `/en/blog` dark + light 1366×860, `/es/blog` dark 390×844, `/en/blog/category/english` dark desktop + light mobile, `/en/blog/search?s=death` (1 pane) and `?s=zzzqqq` (empty pane) mobile. Squids/sub visible in the gaps, no page errors, no horizontal overflow.
+
+### ❔ Not verified
+- Pagination on a pane layout (no list has a second page locally); real phone / GPU.
+
+### Next
+- Cherry-pick the footer `©` fix to `main` if it should ship before `3d`.
+
+---
+
+## 2026-12-08: Home on separate glass panes, work moved to branch `3d`
+
+**Branch:** `3d` (new, from local `main`) · **Goal:** Luan's desktop + mobile screenshots: break home's single glass sheet so the squids show more; keep the 3D work off `main` so a push doesn't deploy it.
+
+### Done
+- Branch `3d` created at `dec81fd` (it carries the two unpushed 3D commits `80caa32`, `dec81fd`). Local `main` moved back to `origin/main` (`46cde42`); nothing pushed.
+- `.skl-glass-card` in `app.css` (rounded-2xl + full border; used together with `.skl-glass`).
+- `home.blade.php`: no full-width sheet. The intro is a pane up to 46 rem wide (open water on its right on desktop); "Latest from the blog" heading and "All posts" sit on the open sea; each post is its own pane (`post-card` gets `$card`), 2–2.5 rem apart; the portfolio box is its own pane, aligned with the first post on desktop. Mobile: same panes with side margins and gaps.
+- `post-card`: new `$card` flag (glass pane, hover border pink/yellow); without it the blog list is unchanged.
+- Docs: architecture.md (Reading pages), CLAUDE.md (conventions), plan.md.
+
+### ✅ Works (verified)
+- `php artisan test`: **81 passed, 1 failed** (`SeoTest` sitemap, the known `short_open_tag` issue).
+- Playwright 1.49.1 (SwiftShader), `/en`, 1366×860 dark + light and 390×844 dark (two scroll depths): the panes render, squids and the sub are sharp in the gaps and blurred under the panes, no page errors, no horizontal overflow. Note for screenshots: rewriting `localhost:5174` with `page.route` breaks Vite's module imports (`ERR_BLOCKED_BY_CLIENT`); a TCP forward inside the container (localhost:5174 → node:5174, localhost:8080 → app:8000) works.
+
+### ❌ Broken / not working
+- Nothing new.
+
+### ❔ Not verified
+- `npm test` / `npm run test:memory` not run (no JS changed).
+- Real phone, real GPU.
+
+### Next
+- Decide whether blog index/category/search also get panes instead of the sheet.
+
+---
+
+## 2026-12-07: Squids chase the pointer, the submarine loops the path
+
+**Branch:** `main` (uncommitted) · **Goal:** swap the roles: the school follows the mouse and circles it once it arrives; the submarine drives the path loop. "La comida está apagada": there is no food in the code (grep found none), so I read it as "no food mechanic"; nothing added.
+
+### Done
+- `systems/PointerTarget.js` (from the old `SubmarineController` input code, which is deleted): mouse / touch → world point on y = 0, parks upper-left until the first input.
+- `systems/SubmarinePatrol.js`: Yuka vehicle with follow-path (speed 2.5, maxForce 4, y = 8) that loops `level.path`; copies position, yaw, bank and propeller spin onto the mesh. `Level.load()` and `onResize()` give it the waypoints.
+- `VehicleStateController`: states now `orbit` / `wander`; the follow-path behaviour and per-vehicle path are gone. `aim(point, delta)` seeks a spot on a circle around the pointer, 0.9 rad ahead (spiral in, then lap); 1.7× faster while farther than 2 radii. `Level.config.squids.orbit = { radius: [8, 14], direction: 1 }`.
+- `World`: `world.pointer` (new) + `world.submarine` (now the patrol); updatables `[pointer, level, submarine]`.
+- Tests: `levels.test.js` (aim geometry, chase speed, a lone squid circles at radius 5–16 for ≥ 1 lap), `submarine.test.js` (renamed; PointerTarget + SubmarinePatrol), `world.test.js` adjusted. Docs: architecture.md.
+
+### ✅ Works (verified)
+- `docker compose run --rm node npm test`: **60 passed** (jsdom `getContext` warnings are pre-existing).
+
+### ❌ Broken / not working
+- `npm test` on the Windows host fails at startup (`lstat 'C:\C:'`, vitest path handling); it runs fine in the node container.
+
+### ❔ Not verified
+- `npm run test:memory`: Playwright's Chromium isn't installed in the node container, so all 7 specs failed to launch. Not run.
+- Not looked at in a browser: the feel of the orbit (radius 8–14, chase 1.7×, sub speed 2.5) and how it reads on home/blog over the glass sheet. Tune in `Level.js`, `VehicleStateController.js`, `SubmarinePatrol.js`.
+- Before the first mouse move the school circles the parking spot (upper-left), not the old path.
+
+### Next
+- Look at it live and tune; decide if the pointer-less rest spot should differ per level.
+
+---
+
+## 2026-12-08: Portfolio "Ping" (sea, space, screen) + mobile menu button
+
+**Branch:** `claude/portfolio-interactive-ocean-space-d9923b` (worktree; nothing committed) · **Goal:** Luan: an interactive portfolio like the home, themed sea / universe / digital space ("the black can be one or all"), and a mobile menu button that reads as a menu button.
+
+### Done
+- Concept "Ping" (brief, 3 concepts, palette, motion, compositions in the new `docs/DESIGN.md`): the page is a sonar. The submarine pings every 7 s, a click/tap on the water pings there, hovering/focusing a project or CTA pings; rings light the particle field and make squids glow. One black: scrolling moves a single `depth` driver from sea (plankton) to space (stars) to screen (pixel grid).
+- 3D: `components/abyssField.js`, `components/sonar.js`, `PortfolioLevel` rewritten (depth from `[data-depth]`, pings, school follows the camera, theme observer), `uGlow` in `squidSwim.js` + `vehicle.glow`, `config.submarinePark` → `SubmarineController.parkSpot`. `<x-three-canvas>` is now `fixed inset-0` (home too: before, a strip at the bottom showed no canvas).
+- `portfolio.blade.php` rebuilt: hero (one `<h1>`, project count, CTAs), projects as a numbered list with a skill filter (`projectFilter.js`), two depth bands, "What I do", about + contact (mailto from `config('site.email')`, social pills). `PortfolioController` passes only skills that have projects. New lang keys in en/es; unused old keys removed.
+- Mobile header: labelled "Menu" pill (`aria-expanded`, becomes X), full-screen menu panel with big links + socials, Escape/outside-click close, scroll lock; compact EN/ES switcher; bottom bar removed, floating back-to-top (it used `translateX`, which caused horizontal overflow on phones; now opacity/scale).
+- Small fixes: email icon `akar-icons:mail-fill` (doesn't exist) → `akar-icons:envelope` in `config/site.php`; footer "Â©" → "©"; Tailwind variant `pointer-coarse` ("tap" vs "click" copy).
+- Tests: `tests/js/unit/portfolio.test.js` (new), `ui.test.js` (filter, new menu), `world.test.js`, memory spec (level switching ends on portfolio), `tests/Feature/PortfolioPageTest.php` (new), `NavigationTest` (labelled menu button). Docs: architecture (mobile header, portfolio level, tree), development (tests), plan.
+
+### ✅ Works (verified)
+- `vitest` **72 passed**; memory tests **7 passed** (0 leftover GL objects/listeners); `php artisan test` all new tests pass, 1 failure = the known `SeoTest` sitemap (`short_open_tag`).
+- Playwright on a production build (container on :8090), light + dark, 1440×900 and 390×844: no horizontal overflow, no console errors, idle motion present, CLS 0.045 desktop / 0.001 mobile, desktop LCP 2.3 s, ~94 fps scrolling (SwiftShader). Every hover target reacts. Dark and light both readable in every section, including the open menu.
+- axe: no violations from the new page content.
+
+### ❌ Broken / not working
+- Mobile LCP 3.6 s on the throttled phone (target 2.5 s); probably the sitewide Google Fonts CSS. Added to plan.md.
+- axe contrast: pink `#DC105F` links on the dark desktop header (4.05:1) and footer (3.61:1), pre-existing, sitewide. Added to plan.md.
+- `/es/portfolio` shows English project descriptions (DB field is single-language). Added to plan.md.
+
+### ❔ Not verified
+- Real GPU / real phones and Safari/Firefox (only headless Chromium with SwiftShader). Whether 3000 points + blur glass hold 60 fps on a low-end phone.
+- The compact language link colour fix (white instead of pink) was made after the last axe run.
+- Luan's taste on the copy (hero lead, band lines) — written by me in both languages; adjust in `resources/lang/*/portfolio.php`.
+
+### Next
+- Luan reviews it live and decides on a commit. Then the plan follow-ups: project translations, dark pink token, fonts/LCP, favicon + OG image, project detail pages.
+
+---
+
 ## 2026-12-03 (3): Glass over the sea, darker dark mode, home level, slower school
 
 **Branch:** `feature/submarine` (main checkout, on top of the uncommitted submarine work; nothing committed) · **Goal:** Luan's screenshots: darker background; the post list as glass so the squids and the sub show through, legibility first; the same on home with its own level; slower motion.

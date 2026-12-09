@@ -1,16 +1,18 @@
 {{-- One post in a list, Medium-style row: title, dek, meta, thumbnail on the right.
      $headingLevel: 2 on the index (the page h1 is "Blog"), 3 on home.
      $lead: the first post on the blog's first page, with a wide cover on top.
-     $compact: no thumbnail and a shorter dek (home). --}}
+     $compact: no thumbnail and a shorter dek (home).
+     $card: its own glass pane instead of a ruled row (home). --}}
 @php
     $tag = 'h' . ($headingLevel ?? 2);
     $lead = $lead ?? false;
     $compact = $compact ?? false;
+    $card = $card ?? false;
     $dek = $post->subtitle ?: $post->summary(220);
 @endphp
-<article class="relative py-7 lg:py-8 border-b skl-rule">
+<article class="relative {{ $card ? 'skl-glass skl-glass-card px-5 py-6 transition-colors hover:border-skl-pink/50 sm:px-7 dark:hover:border-skl-yellow/50' : 'py-7 lg:py-8 border-b skl-rule' }}">
     @if ($lead && $post->coverUrl())
-        <figure class="mb-6 aspect-[16/9] overflow-hidden rounded-sm bg-skl-black/5 dark:bg-skl-white/5">
+        <figure class="mb-6 aspect-[16/9] overflow-hidden {{ $card ? 'rounded-lg' : 'rounded-sm' }} bg-skl-black/5 dark:bg-skl-white/5">
             <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" class="h-full w-full object-cover">
         </figure>
     @endif

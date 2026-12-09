@@ -1,41 +1,39 @@
-// Mobile menu (#burger-menu-btn / #mobile-menu) and back-to-top button
-// (#top-btn). Each part is optional: pages without them must not throw,
-// because app.js imports this module on every page.
+// Mobile menu (#burger-menu-btn in the mobile header opens #mobile-menu, a
+// sheet under it) and the floating back-to-top button (#top-btn). Each part
+// is optional: pages without them must not throw, because app.js imports
+// this module on every page.
 
 export function initMobileMenu(root = document) {
     const menuBtn = root.querySelector("#burger-menu-btn");
     const mobileMenu = root.querySelector("#mobile-menu");
     if (!menuBtn || !mobileMenu) return false;
 
-    const menuBtnIcon = menuBtn.querySelector(".icony");
-    const isOpen = () => menuBtn.classList.contains("border-skl-pink");
+    const html = root.documentElement ?? document.documentElement;
+    const isOpen = () => menuBtn.getAttribute("aria-expanded") === "true";
 
-    function toggle() {
-        const opening = !isOpen();
-        // `invisible` keeps the off-screen links out of the tab order / a11y tree.
-        mobileMenu.classList.toggle("translate-x-full", !opening);
-        mobileMenu.classList.toggle("invisible", !opening);
-        menuBtn.setAttribute("aria-expanded", opening ? "true" : "false");
-        mobileMenu.classList.toggle("mx-1");
-        menuBtn.classList.toggle("border-skl-pink");
-        menuBtn.classList.toggle("border-skl-purple");
-        menuBtnIcon?.classList.toggle("text-skl-pink");
-        menuBtnIcon?.classList.toggle("!text-skl-white-pink");
+    function setOpen(open) {
+        // .is-open: visible + revealed (CSS); closed it is `visibility: hidden`,
+        // so its links are out of the tab order and the a11y tree.
+        mobileMenu.classList.toggle("is-open", open);
+        menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        html.classList.toggle("skl-menu-open", open); // no page scroll behind the sheet
     }
 
-    // Click outside an open menu closes it.
+    menuBtn.addEventListener("click", () => setOpen(!isOpen()));
+
+    // Click outside an open menu (or on one of its links) closes it.
     root.addEventListener("click", (e) => {
-        if (isOpen() && !menuBtn.contains(e.target) && !mobileMenu.contains(e.target)) {
-            toggle();
-        }
+        if (!isOpen() || menuBtn.contains(e.target)) return;
+        if (!mobileMenu.contains(e.target) || e.target.closest?.("a")) setOpen(false);
     });
     root.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && isOpen()) {
-            toggle();
+            setOpen(false);
             menuBtn.focus();
         }
     });
-    menuBtn.addEventListener("click", toggle);
+    // Rotating to a wide screen hides the button: don't leave the page locked.
+    window.matchMedia?.("(min-width: 1024px)")?.addEventListener?.("change", (e) => e.matches && setOpen(false));
     return true;
 }
 
@@ -45,7 +43,9 @@ export function initBackToTop(root = document, win = window) {
 
     const update = () => {
         const visible = win.scrollY >= win.innerHeight;
-        topBtn.parentElement.style.transform = visible ? "translateX(0)" : "translateX(60px)";
+        // Fade and shrink, not slide off-screen: an element past the right edge widens the page on phones.
+        topBtn.parentElement.style.opacity = visible ? "1" : "0";
+        topBtn.parentElement.style.transform = visible ? "none" : "scale(0.6)";
         topBtn.style.pointerEvents = visible ? "auto" : "none";
         topBtn.tabIndex = visible ? 0 : -1;
         topBtn.setAttribute("aria-hidden", visible ? "false" : "true");

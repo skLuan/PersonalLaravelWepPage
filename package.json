@@ -7,7 +7,8 @@
         "build": "vite build",
         "test": "vitest run -c tests/js/vitest.config.js",
         "test:memory": "playwright test -c tests/js/playwright.config.js",
-        "harness": "vite --config tests/js/vite.config.js"
+        "harness": "vite --config tests/js/vite.config.js",
+        "calibrate": "node tests/js/calibrate-ecosystem.mjs"
     },
     "devDependencies": {
         "@playwright/test": "1.49.1",

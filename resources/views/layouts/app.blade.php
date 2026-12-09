@@ -34,7 +34,7 @@
         rel="stylesheet">
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if (request()->routeIs('home', 'home.fallback', 'portfolio*', 'blog.*'))
+    @if (request()->routeIs('home', 'home.fallback', 'portfolio*', 'blog.*', 'lab'))
         @vite(['resources/js/3dMain.js'])
     @endif
     <!-- Google tag (gtag.js) -->

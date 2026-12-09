@@ -1,4 +1,4 @@
-import { BufferAttribute } from "three";
+import { BufferAttribute, Color } from "three";
 
 /**
  * Tentacles that move like they're in water, without a rig.
@@ -62,6 +62,18 @@ uniform float uAmp;
 uniform float uTrail;
 `;
 
+// Sonar contact glow (PortfolioLevel): each squid writes its own uGlow (0..1)
+// before it is drawn, like uPhase. 0 on every other level, so no change there.
+const GLOW_DECLARATIONS = /* glsl */ `
+uniform float uGlow;
+uniform vec3 uGlowColor;
+`;
+
+const GLOW = /* glsl */ `
+#include <emissivemap_fragment>
+totalEmissiveRadiance += uGlowColor * uGlow;
+`;
+
 const DEFORM = /* glsl */ `
 #include <begin_vertex>
 {
@@ -99,6 +111,8 @@ function addSwimToMaterial(material, { amplitude = 0.25, trail = 0.7 } = {}) {
         uSwim: { value: 0 },
         uAmp: { value: amplitude },
         uTrail: { value: trail },
+        uGlow: { value: 0 },
+        uGlowColor: { value: new Color("#FFC030") },
     };
 
     material.onBeforeCompile = (shader) => {
@@ -106,6 +120,10 @@ function addSwimToMaterial(material, { amplitude = 0.25, trail = 0.7 } = {}) {
         shader.vertexShader = shader.vertexShader
             .replace("#include <common>", `#include <common>\n${DECLARATIONS}`)
             .replace("#include <begin_vertex>", DEFORM);
+        shader.fragmentShader = shader.fragmentShader
+            .replace("#include <common>", `#include <common>
+${GLOW_DECLARATIONS}`)
+            .replace("#include <emissivemap_fragment>", GLOW);
     };
     material.customProgramCacheKey = () => "squid-swim";
     material.needsUpdate = true;

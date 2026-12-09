@@ -17,7 +17,7 @@ function syncMatrix(entity, renderComponent) {
  *
  * @returns {YUKA.Vehicle & { stateController: VehicleStateController, swim: number }}
  */
-function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0 } = {}) {
+function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0, orbitRadius, orbitDirection } = {}) {
     const mesh = new Mesh(geometry, material);
     mesh.name = "squid";
     // Yuka drives the transform: the mesh matrix is copied from the vehicle.
@@ -30,13 +30,16 @@ function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0 
     // stayed at Yuka's default (100). Left as is to keep the same motion.
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 10;
-    vehicle.stateController = new VehicleStateController(vehicle);
+    vehicle.stateController = new VehicleStateController(vehicle, { orbitRadius, orbitDirection });
     vehicle.swim = 0;
+    /** Sonar contact glow, 0..1 (set by PortfolioLevel; 0 elsewhere). */
+    vehicle.glow = 0;
 
     if (swim) {
         mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, drawnMaterial) => {
             swim.uPhase.value = phase;
             swim.uSwim.value = vehicle.swim;
+            swim.uGlow.value = vehicle.glow;
             // The material is shared, so force the upload for this draw.
             drawnMaterial.uniformsNeedUpdate = true;
         };

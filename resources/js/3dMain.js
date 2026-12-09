@@ -26,8 +26,11 @@ async function boot() {
         import("./World/levels/index.js"),
     ]);
 
+    // data-food-interval (seconds) overrides how often the submarine drops food.
+    const interval = Number.parseFloat(container.dataset.foodInterval);
     const world = new World(container, {
         debug: new URLSearchParams(window.location.search).has("debug3d"),
+        food: Number.isFinite(interval) ? { interval } : {},
     });
     await world.loadLevel(levelFor({ id: container.dataset.level, pathname: window.location.pathname }));
     world.start();
