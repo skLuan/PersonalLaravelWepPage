@@ -5,6 +5,7 @@ use App\Http\Controllers\BlogFeedController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\SeoController;
+use App\Http\Middleware\SetLocale;
 use App\Models\Category;
 use App\Models\Post;
 use Illuminate\Http\Request;
@@ -15,9 +16,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 |--------------------------------------------------------------------------
 | Web Routes
 |--------------------------------------------------------------------------
-| Public pages live under /{locale}. Unprefixed URLs either render with the
-| visitor's preferred locale (home, portfolio, privacy) or redirect to the
-| localized URL (blog). Admin is the Filament panel at /admin.
+| Public pages live under /{locale}. A URL without a locale redirects (302)
+| to the same page in the visitor's preferred locale (SetLocale::preferred:
+| the switcher's cookie, else the browser language): see Route::fallback at
+| the end. Old blog links have their own redirects. Admin is Filament at /admin.
 */
 
 require __DIR__ . '/auth.php';
@@ -69,21 +71,12 @@ Route::prefix('{locale}')
             return view('privacy-policy');
         })->name('privacy-policy');
 
-        // Ecosystem lab (docs/ecosystem.md): calibration page. Local and testing
-        // only, so production's route:cache never sees it.
-        if (app()->environment(['local', 'testing'])) {
-            Route::view('/lab', 'lab')->name('lab');
-        }
+        // Ecosystem lab (docs/ecosystem.md): the simulation with its calibration panel. noindex.
+        Route::view('/lab', 'lab')->name('lab');
     });
 
 Route::middleware(['setlocale'])->group(function () {
-    Route::get('/', HomeController::class)->name('home.fallback');
-
     Route::redirect('/home', '/');
-
-    Route::resource('portfolio', PortfolioController::class)
-        ->only('index')
-        ->names(['index' => 'portfolio.fallback']);
 
     // Unprefixed blog URLs (old binshops links). Posts and categories go to their
     // own language (301); list pages go to the visitor's language (302).
@@ -103,10 +96,6 @@ Route::middleware(['setlocale'])->group(function () {
             return redirect($post->url(), 301);
         })->name('blog.show.fallback');
     });
-
-    Route::get('/privacy-policy', function () {
-        return view('privacy-policy');
-    })->name('privacy-policy.fallback');
 });
 
 // Language switcher
@@ -115,7 +104,8 @@ Route::get('/locale/{locale}', function ($locale) {
     if (!in_array($locale, $availableLocales)) {
         abort(404);
     }
-    session(['locale' => $locale]);
+    // The visitor's explicit choice: unprefixed URLs use it from now on (SetLocale::preferred).
+    cookie()->queue(cookie()->forever(SetLocale::COOKIE, $locale));
 
     $parsedUrl = parse_url(url()->previous());
     $path = $parsedUrl['path'] ?? '/';
@@ -129,10 +119,38 @@ Route::get('/locale/{locale}', function ($locale) {
 
     // Pages without a localized route (/projects, /login…) stay where they are.
     try {
-        Route::getRoutes()->match(Request::create($newPath));
+        $route = Route::getRoutes()->match(Request::create($newPath));
     } catch (HttpException) {
+        return redirect($path . $query);
+    }
+    if ($route->isFallback) {
         return redirect($path . $query);
     }
 
     return redirect($newPath . $query);
 })->name('locale.switch')->where(['locale' => implode('|', $availableLocales)]);
+
+// Any other URL without a locale (/, /portfolio, /lab, /privacy-policy…): the
+// same page under the visitor's preferred locale, if it exists there. Any
+// method (not Route::fallback, which is GET only: a POST would get 405, not 404).
+Route::any('{fallbackPlaceholder}', function (Request $request) {
+    $locales = config('app.available_locales', ['en']);
+    if (! $request->isMethod('GET') && ! $request->isMethod('HEAD') || in_array($request->segment(1), $locales, true)) {
+        abort(404);
+    }
+
+    $path = $request->path() === '/' ? '' : '/'.$request->path();
+    $target = '/'.SetLocale::preferred($request).$path;
+    try {
+        $route = Route::getRoutes()->match(Request::create($target));
+    } catch (HttpException) {
+        abort(404);
+    }
+    if ($route->isFallback) {
+        abort(404);
+    }
+
+    $query = $request->getQueryString();
+
+    return redirect($target.($query ? '?'.$query : ''))->header('Vary', 'Accept-Language, Cookie');
+})->where('fallbackPlaceholder', '.*')->fallback();

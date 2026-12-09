@@ -6,7 +6,7 @@ This is a server-rendered Laravel 12 site (PHP 8.4 in development and on Hosting
 Browser
   │  GET /es/portfolio
   ▼
-Laravel (web middleware) ──► SetLocale (URL prefix → session → Accept-Language → 'en')
+Laravel (web middleware) ──► SetLocale (URL prefix → switcher cookie → Accept-Language → 'en')
   │
   ├── PortfolioController@index ──► Project::with('skills') ──► MySQL
   ├── BlogController / BlogFeedController (/{locale}/blog/*) ──► Post, Category ──► MariaDB
@@ -28,18 +28,19 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 
 | URL | Handler | Notes |
 |---|---|---|
-| `/` (`home.fallback`), `/{locale}` (`home`) | `HomeController` → `home` view (latest 3 published posts of the locale) | `locale` ∈ `config('app.available_locales')` = `en`, `es`. |
+| `/{locale}` (`home`) | `HomeController` → `home` view (latest 3 published posts of the locale) | `locale` ∈ `config('app.available_locales')` = `en`, `es`. |
+| **Any URL without a locale** (`/`, `/portfolio`, `/lab`, `/privacy-policy`, …) | fallback route (last in `web.php`, any method) | 302 to the same path under `SetLocale::preferred()` (the switcher's `locale` cookie, else `Accept-Language`, else `en`), query kept, `Vary: Accept-Language, Cookie`. 404 if that localized page doesn't exist, if the path already starts with a locale, or for non-GET/HEAD. |
 | `/home`, `/{locale}/home` | redirect | To `/` and `/{locale}`. |
-| `/portfolio`, `/{locale}/portfolio` | `PortfolioController@index` | Lists projects with skills. `resource(...)->only('index')`. |
+| `/{locale}/portfolio` | `PortfolioController@index` | Lists projects with skills. `resource(...)->only('index')`. |
 | `/projects/*`, `/blog_admin/*` | redirects | 301 to `/admin/projects` and `/admin/posts` (the old CRUDs are gone). |
 | `/{locale}/blog`, `/search?s=`, `/feed`, `/category/{slug}`, `/{slug}` | `BlogController`, `BlogFeedController` | Lookups are scoped to the URL locale. A slug from the other language redirects to its translation (or to the post in its own language). Drafts/scheduled posts: 404, except for admins (preview). 10 per page. |
-| `/blog`, `/blog/search`, `/blog/feed` | closures | 302 to the visitor's locale (session → `Accept-Language` → `en`). |
+| `/blog`, `/blog/search`, `/blog/feed` | closures | 302 to the visitor's locale (switcher cookie → `Accept-Language` → `en`). |
 | `/blog/{slug}`, `/blog/category/{slug}` | closures | 301 to the post/category in its own language (keeps old binshops links working). |
 | `/admin/*` | Filament | Login at `/admin/login`. `User::canAccessPanel()` = `is_admin`. Resources: posts, categories, projects (route key `slug`), skills. |
-| `/privacy-policy`, `/{locale}/privacy-policy` | closure | Plus redirects from `/privacy`, `/pp`, `/policy`, and several typo URLs. |
-| `/{locale}/lab` (`lab`) | `Route::view` → `lab` | **Local and testing only** (registered only when `APP_ENV` is `local`/`testing`, so production's `route:cache` never has it). The ecosystem lab, `noindex`. |
+| `/{locale}/privacy-policy` | closure | Plus redirects from `/privacy`, `/pp`, `/policy`, and several typo URLs (to `/privacy-policy`, then the fallback adds the locale). |
+| `/{locale}/lab` (`lab`) | `Route::view` → `lab` | The ecosystem lab with its calibration panel, in every environment (since 2026-12-09). `noindex,nofollow`, not in the sitemap. |
 | `/robots.txt`, `/sitemap.xml` | `SeoController` | Generated (the static `public/robots.txt` was deleted). The sitemap lists the static pages and blog index per locale, published posts and categories, with `xhtml:link` hreflang alternates. `<head>` tags come from `<x-seo>` (`app/View/Components/Seo.php`); pages override description/canonical/alternates/image/`ogType`/robots through `@extends('layouts.app', [...])`. It also emits one JSON-LD `@graph` (WebSite + Person from `config/site.php` + the page nodes; pages pass `schema` to replace the default `WebPage`). |
-| `/locale/{locale}` | closure | Saves the locale in the session and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
+| `/locale/{locale}` | closure | Saves the choice in a forever cookie `locale` (the only thing that changes the preferred language) and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
 | `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. After login → `/admin`. There is no Breeze `/dashboard` or `/profile` (removed 2026-11-30); the account page is Filament's `/admin/profile`. |
 | `/api/user` | Sanctum | Laravel default. |
 
@@ -81,7 +82,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 ## Internationalization
 
 - `config/app.php`: `locale = en`, `fallback_locale = en`, `available_locales = ['en', 'es']`.
-- The `SetLocale` middleware (alias `setlocale`) runs on the `{locale}`-prefixed group and the unprefixed fallback group. It sets `App::setLocale()`, saves the locale in the session, and sets `URL::defaults(['locale' => …])`, so `route('blog.show', ['post' => $slug])` works without passing a locale. It also **removes `locale` from the route parameters** (`forgetParameter`), because Laravel passes route parameters to controllers by position: `BlogController::show(string $slug)` gets the slug, not `es`.
+- The `SetLocale` middleware (alias `setlocale`) runs on the `{locale}`-prefixed group and the unprefixed fallback group. It sets `App::setLocale()` (URL prefix, else `SetLocale::preferred()`: switcher cookie → browser language → `en`; visiting a `/es` URL is not a choice and changes nothing) and sets `URL::defaults(['locale' => …])`, so `route('blog.show', ['post' => $slug])` works without passing a locale. It also **removes `locale` from the route parameters** (`forgetParameter`), because Laravel passes route parameters to controllers by position: `BlogController::show(string $slug)` gets the slug, not `es`.
 - Strings live in `resources/lang/{en,es}/messages.php` (nav, home, footer, language switcher), `portfolio.php` and `blog.php`. The keys are flat with dots (`'hero.name'`).
 - `<x-language-switcher />` links to `route('locale.switch', $locale)`. Default `variant="dropdown"` (desktop navbar): fixed ids and an inline script, so render it **once** per page. `variant="inline"` (mobile header): every locale as a plain link, the current one marked `aria-current`; safe to repeat. `NavigationTest` checks both.
 - **Mobile header** (`#mobile-header` in `components/navbar/main.blade.php`, `lg:hidden`, every page): `sticky top-0`, so it takes its own space and no page needs extra top padding. On blog pages its first row is the category bar; the last row holds the theme toggle, the compact inline language switcher (`<x-language-switcher variant="inline" compact />`, codes EN/ES) and the menu button `#burger-menu-btn` (`.skl-menu-btn`: a pill with three bars + the word "Menu", `aria-expanded`, turns yellow with an X when open). It opens `#mobile-menu` (`.skl-menu-panel`, full screen under the header, clip-path reveal): big page links with the current one marked, then the social icons. `menu_buton.js` toggles `.is-open` + `html.skl-menu-open` (scroll lock) and closes on outside click, link click, Escape (focus back to the button) or when the viewport reaches `lg`. Back-to-top is a floating round button (`#top-btn`, bottom right, phones only). (Until 2026-12-08 the burger lived in a fixed bottom bar `#mobile-navbar`.)

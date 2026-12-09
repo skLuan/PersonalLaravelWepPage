@@ -29,6 +29,26 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-09 (2): Lab in production, a locale on every URL
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: show the lab in production; `/lab` gave 404; always add the locale, browser language by default until the user changes it.
+
+### Done
+- `/{locale}/lab` registered in every environment (still `noindex,nofollow`, not in the sitemap).
+- `SetLocale::preferred()`: switcher cookie `locale` (forever, set only by `/locale/{x}`) → `Accept-Language` → `en`. The middleware no longer writes the session on every request, so opening an `/en` link doesn't override the browser language.
+- Fallback route (any method, last in `web.php`): unprefixed GET/HEAD → 302 to `/{preferred}{path}?query` if that route exists, `Vary: Accept-Language, Cookie`; else 404. Removed the unprefixed `home.fallback`, `portfolio.fallback`, `privacy-policy.fallback` page routes (old blog redirects stay). Switcher also treats the fallback as "no localized route" (`/login` stays `/login`).
+- Tests: `LocaleRedirectTest` (browser es/fr, query kept, cookie beats browser, localized visit isn't a choice, 404s), `LabPageTest` `/lab` redirect; Example/Seo/AccessControl updated to the redirect.
+
+### ✅ Works (verified)
+- `php artisan test`: **91 passed, 1 failed** (known sitemap). `php artisan optimize` (route + config cache) OK.
+- curl on :8091 with `Accept-Language: es`: `/lab` → `/es/lab`, `/` → `/es`, `/portfolio` → `/es/portfolio`, `/nope` → 404; with `en-US`: `/lab` → `/en/lab`.
+
+### ❔ Not verified
+- Behaviour behind Hostinger's cache/CDN with `Vary` (if any caching sits in front).
+- Visitors who had a session `locale` lose it (it was written on every visit, not a real choice).
+
+---
+
 ## 2026-12-09: Squids keep up with the scroll, lab labels, E2 day/night
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's calibration notes (off-screen squids return, fast scroll catch-up, counters on plants, squid numbers, new values) and E2.
