@@ -92,7 +92,7 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
     const rows = eco.squids.map(() => {
         const row = doc.createElement("div");
         row.style.cssText = "display:flex;align-items:center;gap:6px;height:14px";
-        row.innerHTML = `<span style="width:52px"></span><span style="flex:1;height:6px;background:#222;border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:0"></span></span>`;
+        row.innerHTML = `<span style="width:78px"></span><span style="flex:1;height:6px;background:#222;border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:0"></span></span>`;
         squidsBox.append(row);
         return { label: row.firstChild, bar: row.lastChild.firstChild };
     });
@@ -174,7 +174,7 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
             current.squids.forEach((squid, i) => {
                 const row = rows[i];
                 if (!row) return;
-                row.label.textContent = squid.alive ? squid.state : squid.cause ?? "—";
+                row.label.textContent = `${i + 1} ${squid.alive ? (squid.returning ? "return" : squid.state) : squid.cause ?? "—"}`;
                 row.label.style.color = STATE_COLORS[squid.state] ?? "#888";
                 row.bar.style.width = `${Math.round((squid.alive ? squid.hunger : 0) * 100)}%`;
                 row.bar.style.background = squid.hunger < current.config.hunger.hungryAt ? "#ff2a3d" : "#35e0c2";
