@@ -29,6 +29,22 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08 (4): More ecosystem decisions
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** record Luan's answers to the open questions (docs only).
+
+### Done
+- `docs/ecosystem.md` and plan Phase 2b updated: avatar = comb jelly; day 06:00–18:00; red predator lights; long absence raises predators on every level; squid cap 10 (performance test later); "read" = end reached + `words / 450 wpm` with a floor; three nest checkpoints per page (top, middle, end) that give points, plus hidden points (scroll patterns, touching a nebula); points buy the later mechanics; home tutorial (squids + food near the header, then three post seeds with speech bubbles); reset button in the menu; sound later. Scenery exploration is allowed under the indirect-play rule; creatures are never touched.
+- Found that `/{locale}/privacy-policy` already exists (Clarity, GA, cookies) but is English-only and hard-coded; plan item E9b adds the ecosystem storage and translation.
+
+### ❔ Not verified
+- The 450 wpm threshold and the ~240 wpm average are from general knowledge, not measured on this blog.
+
+### Next
+- E0: simulation core + debug panel, then calibrate.
+
+---
+
 ## 2026-12-08 (3): Ecosystem design + consolidating the 3D branches
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` (worktree, from `3d`) · **Goal:** Luan: talk through the next 3D stage (an indirectly-played ecosystem), write the decisions down, and consolidate the parallel 3D work first.

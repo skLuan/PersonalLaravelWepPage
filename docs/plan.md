@@ -137,20 +137,23 @@ Design and reasoning: [design-blog-filament-seo.md](design-blog-filament-seo.md)
 
 Design and rules in [ecosystem.md](ecosystem.md). **Rule for every item: the visitor never plays with the ecosystem directly** (watch, inspect, navigate; everything else is indirect). Each step keeps `npm test` + `npm run test:memory` green and works under reduced motion and on touch.
 
-- [ ] **E0. Simulation core**: a pure-JS ecosystem model (no three.js) with a seeded RNG: food sources (amount, regeneration), squids (hunger), school decisions. Unit-tested without WebGL; levels only render it. Debug panel under `?debug3d` to tune numbers live.
-- [ ] **E1. Theme with three states**: auto (local hour at entry → light/dark) / light / dark, in the toggle and the inline pre-paint script (`isDark()` must match). Decide how `localStorage.theme` stays compatible with Filament (`system`).
+- [ ] **E0. Simulation core** (next): a pure-JS ecosystem model (no three.js) with a seeded RNG: food sources (amount, regeneration), squids (hunger, max 10), school decisions, predators. Unit-tested without WebGL; levels only render it. Debug panel under `?debug3d` to tune numbers live; calibrate by running it.
+- [ ] **E1. Theme with three states**: auto (local hour at entry: 06:00–18:00 light, else dark) / light / dark, in the toggle and the inline pre-paint script (`isDark()` must match). Decide how `localStorage.theme` stays compatible with Filament (`system`).
 - [ ] **E2. Day/night in the world**: World reads the resolved theme: light shafts by day; by night only bioluminescence. Watches theme changes.
-- [ ] **E3. Avatar**: a light-emitting creature/probe at the pointer (replaces "the school orbits the pointer"), always emitting plankton (particles/shader). Decide its form (comb jelly, probe…).
+- [ ] **E3. Avatar**: a procedural low-poly **comb jelly** at the pointer (replaces "the school orbits the pointer"), transparent with its own light, always emitting plankton (particles/shader).
 - [ ] **E4. Plankton economy**: sources = avatar (always enough), bioluminescent plants (~10 s feed, then regenerate), drifting off-screen plankton ("star dust"), the sub's food. School picks the next source that feeds all; hungry squids split off and can get lost; starving squids sink away. The candidate sources follow the viewport while scrolling.
-- [ ] **E5. Predator lights**: faint lures that make little plankton; a hungry squid may go for one and be caught (probability, visible flicker).
-- [ ] **E6. Life cycle**: death, population min 5 / max by posts read (with a performance cap), end of cycle → the star → the nest, eggs hatch, generation counter.
-- [ ] **E7. HUD**: collapsible section in the main menu (alive/max, generation, hunger, posts read, day/night). Both languages.
-- [ ] **E8. Home zones**: each home section is a zone of `HomeLevel` (light, fauna, predators or helpers), measured from the DOM (`coordenatesSettler.js`).
-- [ ] **E9. Reading progress**: a small module on every page (outside the 3D bundle) that records "post read" (rule to decide) and projects opened in `localStorage` (versioned). Privacy policy updated. Single posts have no canvas, so this must work without 3D.
+- [ ] **E5. Predator lights**: faint **red** lures that make little plankton; a hungry squid may go for one and be caught (probability, flicker before striking). Long absence raises the predator count on every level (capped).
+- [ ] **E6. Life cycle**: death, population min 5 / max by posts read (cap 10, then a performance test), end of cycle → the star → the nest, eggs hatch, generation counter.
+- [ ] **E6b. Nests and points**: three nest checkpoints per page (top, middle, end); the school reaching one earns a point. Hidden points: scroll patterns, exploring scenery (touching a nebula → more plankton).
+- [ ] **E7. HUD + reset**: collapsible section in the main menu (alive/max, generation, hunger, posts read, points, day/night) and a **reset button** (with confirmation). Both languages.
+- [ ] **E8. Home zones + tutorial**: each home section is a zone of `HomeLevel` (light, fauna, predators or helpers), measured from the DOM (`coordenatesSettler.js`). Tutorial: the hero has the squids and one or two food sources near the header (they loop with the avatar from the first touch); the second section shows three posts as unopened reef seeds, a line inviting to read one, and a speech bubble per seed (title + a little text) that shows they are clickable.
+- [ ] **E9. Reading progress**: a small module on every page (outside the 3D bundle) that records "post read" (end reached + at least `words / 450 wpm`, with a floor; translations count once) and projects opened in `localStorage` (versioned). Single posts have no canvas, so this must work without 3D.
+- [ ] **E9b. Privacy policy**: `/{locale}/privacy-policy` exists but is English-only and hard-coded in the view. Move it to the lang files (en + es) and add the ecosystem's `localStorage` (what, why, how to reset) next to the existing Clarity and Google Analytics sections.
 - [ ] **E10. Blog reef**: each post is a seed → sprout → bioluminescent coral by category in `BlogLevel`; hovering shows the title, clicking an unread seed opens the post.
 - [ ] **E11. Portfolio school**: one procedural creature per project inside "Ping" (sonar contacts); opening a project lights it.
 - [ ] **E12. Newsletter**: own list with double opt-in (rate limit, honeypot), shown softly at the end of a cycle and in the blog; subscribing hatches a guardian creature (random seed, never from the email). Medium: export our list and import it there by hand (Medium has an import/export UI, no public API found on 2026-12-08). Verify first.
-- [ ] **E13. Later mechanics**: light power (radius), light quality (light vs plankton), plankton regeneration. Needs an indirect way to earn them first.
+- [ ] **E13. Later mechanics**: light power (radius), light quality (light vs plankton), plankton regeneration, bought with nest points (E6b).
+- [ ] **E13b. Sound**: ambient sound, off by default. Later.
 - [ ] **E14. v2 collective reef**: anonymous aggregated counters on the server (reads per post, subscribers), rate-limited.
 
 ## Phase 3: Content and operations

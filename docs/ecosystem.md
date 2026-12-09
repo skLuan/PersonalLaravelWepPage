@@ -33,6 +33,9 @@ page, not only home.
 - Allowed: **watch, inspect and navigate**. Hovering a creature or coral can say
   what it is; clicking a seed in the blog reef can open its post.
 - Never: drag, kill, feed by hand, or click a creature to change it.
+- Exploring the **scenery** is allowed and can be rewarded (touching a nebula,
+  finding a hidden spot): it changes the world around the school, never a
+  creature directly.
 - Everything changes as a consequence of what the visitor does on the page:
   where the pointer is, scrolling, reading posts, opening projects, the theme,
   the time of day, subscribing.
@@ -47,18 +50,18 @@ Check every new mechanic against this rule.
 - An explicit light/dark choice overrides it **globally**: page and world.
 - Day/night changes the world: light shafts, how far light reaches, which
   creatures show, how strong bioluminescence looks.
-- Open: the exact hours (e.g. 06:00–18:00 = day), and how this coexists with
-  Filament, which shares `localStorage.theme` and reads `system` as "follow the
-  OS".
+- **Day is 06:00–18:00** local time; the rest is night.
+- Open: how this coexists with Filament, which shares `localStorage.theme` and
+  reads `system` as "follow the OS".
 
 ## Actors
 
 | Actor | What it is | Rules |
 |---|---|---|
-| **Avatar** | The visitor's presence: a small light-emitting creature or a transparent probe (candidate: a low-poly, procedural **comb jelly**). Follows the pointer / last touch. | **Always emits plankton** (shader/particles around its light), always enough for the school to survive, so the school never leaves the visitor wherever they are on the page. |
-| **Squid school** | The current squids. | Each squid has **hunger**. Minimum **5** squids; the maximum grows with posts read. Squids can **die**. |
+| **Avatar** | The visitor's presence: a low-poly, procedural **comb jelly** (ctenophore): transparent, with its own light and the rainbow shimmer of its comb rows. Follows the pointer / last touch. | **Always emits plankton** (shader/particles around its light), always enough for the school to survive, so the school never leaves the visitor wherever they are on the page. |
+| **Squid school** | The current squids. | Each squid has **hunger**. Minimum **5** squids; the maximum grows with posts read, **capped at 10** for now (raise it after a performance test). Squids can **die**. |
 | **Submarine** | Another explorer of the abyss (NPC). | Patrols on its own and drops a little food (today's `FoodDropper`). Never controlled by the visitor. |
-| **Predator light** | A faint light in the dark (anglerfish-like lure). | Makes **a little** plankton. A **hungry** squid may go for it, with some probability, and get caught. So predators are part of the plankton economy, indirectly. The lure should be visible (flicker) so losses feel fair. |
+| **Predator light** | A faint **red** light in the dark (anglerfish-like lure). Red for now, out of visual habit; the colour may change later. | Makes **a little** plankton. A **hungry** squid may go for it, with some probability, and get caught. So predators are part of the plankton economy, indirectly. The lure flickers before it strikes, so losses feel fair. |
 | **Bioluminescent plants** | Fixed food sources in a level. | Feed the school for ~10 s, then are depleted and **regenerate** over time. |
 | **Drifting plankton** | Plankton floating around, also off-screen in the shadows, like star dust or sea dust. | Appears procedurally; lets hungry squids split off toward it. |
 | **Portfolio school** | One creature per project, a school of its own. | Lives inside the portfolio's "Ping" concept (sonar contacts). Opening a project's detail lights its creature. |
@@ -85,6 +88,45 @@ splitting off and from predator lights.
 
 Home page sections are **zones of the level** (light, fauna, predators or
 helpers). They change the ecosystem but are no longer part of the loop.
+
+## Absence
+
+Being away for a long time **increases the number of predators on every
+level** (capped, so a returning visitor still has a chance). Nothing else is
+lost while away.
+
+## Tutorial (home)
+
+The home page teaches the game without text walls:
+
+1. **Hero:** the squids swim near the header, with one or two food sources
+   close by, so they loop between them and the avatar as soon as the visitor
+   first moves the pointer or touches the screen.
+2. **Second section:** a view of the world with **three posts as unopened reef
+   seeds** and a short line inviting the visitor to read one. Each reef shows a
+   **speech bubble** with the post's title and a little of its text, which
+   shows they can be clicked.
+
+## Reading a post
+
+A post counts as **read** when the visitor reaches its end **and** has spent a
+minimum time on it. The minimum is set below the average so fast readers are
+not punished: initially `words / 450 wpm` (average adult silent reading is
+around 240 wpm), with a small floor. Calibrate with real numbers. Translations
+of the same post (`translation_group`) count once.
+
+## Nests and points
+
+- At least **three nest checkpoints** per page: at the top, in the middle and at
+  the end. Each time the school reaches a nest, the visitor earns **a point**.
+  Points are the currency for the later mechanics (light power, light quality,
+  plankton regeneration).
+- **Hidden points** inside page interactions, for example:
+  - **Scroll patterns:** scrolling in a given rhythm or pattern earns points.
+  - **Exploration:** touching a nebula (or another piece of scenery) gives more
+    plankton.
+- Which nest is "the nest" at the end of a cycle (where the eggs hatch) is the
+  nearest one, next to the star.
 
 ## End of a cycle (all squids dead)
 
@@ -120,8 +162,12 @@ after the first visit.
 ## Persistence
 
 - **v1, personal:** `localStorage`, versioned schema, only ids and counters
-  (posts read, projects opened, generation, subscribed flag). No cookies. The
-  privacy policy must say what is stored. A way to reset it.
+  (posts read, projects opened, generation, points, last visit, subscribed
+  flag). No cookies.
+- A **reset button in the main menu** clears it (with a confirmation).
+- The privacy policy (`/{locale}/privacy-policy`, today English-only and
+  hard-coded in the view) must describe this storage next to the existing
+  Clarity and Google Analytics sections, and be translated.
 - **v2, collective:** anonymous aggregated counters on the server (reads per
   post, subscribers, maybe generations), rate-limited. The v1 events are shaped
   so they can be sent later.
@@ -132,16 +178,13 @@ after the first visit.
 - **Light quality:** e.g. little light but a lot of plankton (a trade-off).
 - **Plankton regeneration:** how fast sources recover.
 
-Open: how they are earned (they need an indirect currency, see below).
+They are bought with the **points** from nests and hidden interactions (see
+"Nests and points").
 
 ## Open questions
 
-- What counts as "reading" a post (end reached + minimum time? Translations of
-  the same post count once?).
-- What happens while the visitor is away (idle progress, but never punishing:
-  squids must not all be dead when they come back).
-- How the later mechanics are earned (generations survived, posts read, a
-  resource gathered by the school).
-- The avatar's final form (comb jelly, probe or another creature).
-- Population cap for performance (posts read can be many).
-- Sound (Subnautica relies on it): off by default if any.
+- Exact tuning of hunger, feeding, regeneration and predator odds: decided by
+  running the simulation (plan E0) and calibrating.
+- Which scroll patterns earn points, and how a visitor can learn they exist.
+- How the later mechanics are spent (where the points are used: the nest?).
+- Sound: yes, later; off by default.
