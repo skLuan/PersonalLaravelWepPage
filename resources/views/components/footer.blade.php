@@ -40,7 +40,7 @@
             {{ __('messages.footer.built_with') }} <a class="p-0 text-skl-pink" href="https://laravel.com" target="_blank" rel="noopener noreferrer">Laravel</a> {{ __('messages.footer.and') }}
             <a class="p-0 text-skl-pink" href="https://filamentphp.com" target="_blank" rel="noopener noreferrer">Filament</a>.
         </p>
-        <p class="text-sm">Â© {{ date('Y') }} Luan Erazo. {{ __('messages.footer.all_rights_reserved') }}</p>
+        <p class="text-sm">© {{ date('Y') }} Luan Erazo. {{ __('messages.footer.all_rights_reserved') }}</p>
     </section>
     <section class="w-10/12 mx-auto">
         <p class="text-xs p-2 mx-auto text-justify">

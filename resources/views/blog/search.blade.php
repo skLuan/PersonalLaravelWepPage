@@ -15,20 +15,19 @@
         @include('blog.partials.search-form')
     </header>
 
-    <div class="skl-glass relative z-10">
-        <section class="mx-auto max-w-[760px] px-5 pb-24 pt-4 sm:px-8" aria-label="{{ __('blog.search.title') }}">
-            @if ($posts->isEmpty())
-                <p class="py-10 p-0 font-skl-reading text-lg skl-muted">{{ __('blog.search.none') }}</p>
-            @else
-                <ol class="list-none p-0">
-                    @foreach ($posts as $post)
-                        <li>@include('blog.partials.post-card', ['headingLevel' => 2])</li>
-                    @endforeach
-                </ol>
-                @if ($posts->hasPages())
-                    <nav aria-label="{{ __('blog.pagination') }}" class="mt-10">{{ $posts->links() }}</nav>
-                @endif
+    {{-- One glass pane per post, open water between them (as on home). --}}
+    <section class="relative z-10 mx-auto max-w-[760px] px-5 pb-24 pt-4 sm:px-8" aria-label="{{ __('blog.search.title') }}">
+        @if ($posts->isEmpty())
+            <p class="skl-glass skl-glass-card px-6 py-8 font-skl-reading text-lg skl-muted">{{ __('blog.search.none') }}</p>
+        @else
+            <ol class="list-none space-y-8 p-0 lg:space-y-10">
+                @foreach ($posts as $post)
+                    <li>@include('blog.partials.post-card', ['headingLevel' => 2, 'card' => true])</li>
+                @endforeach
+            </ol>
+            @if ($posts->hasPages())
+                <nav aria-label="{{ __('blog.pagination') }}" class="mt-10">{{ $posts->links() }}</nav>
             @endif
-        </section>
-    </div>
+        @endif
+    </section>
 @endsection

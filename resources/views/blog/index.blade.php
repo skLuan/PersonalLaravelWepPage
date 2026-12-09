@@ -60,31 +60,31 @@
         @endif
     </header>
 
-    <div class="skl-glass relative z-10">
-        <section class="mx-auto max-w-[760px] px-5 pb-24 pt-4 sm:px-8" aria-label="{{ $category ? $category->name : __('blog.title') }}">
-            @if ($posts->isEmpty())
-                <p class="py-10 p-0 font-skl-reading text-lg skl-muted">{{ __('blog.empty') }}</p>
-            @else
-                <ol class="list-none p-0">
-                    @foreach ($posts as $post)
-                        <li>@include('blog.partials.post-card', [
-                            'headingLevel' => 2,
-                            'lead' => $loop->first && ! $category && $posts->onFirstPage(),
-                        ])</li>
-                    @endforeach
-                </ol>
-            @endif
+    {{-- One glass pane per post, open water between them (as on home). --}}
+    <section class="relative z-10 mx-auto max-w-[760px] px-5 pb-24 pt-4 sm:px-8" aria-label="{{ $category ? $category->name : __('blog.title') }}">
+        @if ($posts->isEmpty())
+            <p class="skl-glass skl-glass-card px-6 py-8 font-skl-reading text-lg skl-muted">{{ __('blog.empty') }}</p>
+        @else
+            <ol class="list-none space-y-8 p-0 lg:space-y-10">
+                @foreach ($posts as $post)
+                    <li>@include('blog.partials.post-card', [
+                        'headingLevel' => 2,
+                        'lead' => $loop->first && ! $category && $posts->onFirstPage(),
+                        'card' => true,
+                    ])</li>
+                @endforeach
+            </ol>
+        @endif
 
-            @if ($posts->hasPages())
-                <nav aria-label="{{ __('blog.pagination') }}" class="mt-10">
-                    {{ $posts->links() }}
-                </nav>
-            @endif
+        @if ($posts->hasPages())
+            <nav aria-label="{{ __('blog.pagination') }}" class="mt-10">
+                {{ $posts->links() }}
+            </nav>
+        @endif
 
-            <p class="mt-10 flex items-center gap-2 p-0 font-skl-titles text-sm tracking-normal skl-muted">
-                <iconify-icon icon="tabler:rss" width="18" height="18" aria-hidden="true"></iconify-icon>
-                <a href="{{ route('blog.feed') }}" class="skl-plain underline underline-offset-4 hover:text-skl-pink dark:hover:text-skl-yellow">{{ __('blog.feed.link') }}</a>
-            </p>
-        </section>
-    </div>
+        <p class="mt-10 flex items-center gap-2 p-0 font-skl-titles text-sm tracking-normal skl-muted">
+            <iconify-icon icon="tabler:rss" width="18" height="18" aria-hidden="true"></iconify-icon>
+            <a href="{{ route('blog.feed') }}" class="skl-plain underline underline-offset-4 hover:text-skl-pink dark:hover:text-skl-yellow">{{ __('blog.feed.link') }}</a>
+        </p>
+    </section>
 @endsection

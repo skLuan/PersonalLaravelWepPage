@@ -29,6 +29,27 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08 (2): Glass panes on blog index, category and search
+
+**Branch:** `3d` · **Goal:** Luan: same panes as home on the blog lists.
+
+### Done
+- `blog/index.blade.php` (index + category) and `blog/search.blade.php`: no full-width `.skl-glass` sheet; each post is a pane (`post-card` `'card' => true`), 2–2.5 rem apart; the empty-state message is a pane too; pagination and RSS link sit on the open sea. The lead post's cover is `rounded-lg` inside its pane.
+- Footer: `Â©` → `©` (mojibake from `46cde42`, **also live on `main`/production**).
+- Docs: architecture.md, CLAUDE.md, plan.md.
+
+### ✅ Works (verified)
+- `php artisan test`: 81 passed, 1 failed (known `SeoTest` sitemap).
+- Playwright screenshots (SwiftShader, scratch script): `/en/blog` dark + light 1366×860, `/es/blog` dark 390×844, `/en/blog/category/english` dark desktop + light mobile, `/en/blog/search?s=death` (1 pane) and `?s=zzzqqq` (empty pane) mobile. Squids/sub visible in the gaps, no page errors, no horizontal overflow.
+
+### ❔ Not verified
+- Pagination on a pane layout (no list has a second page locally); real phone / GPU.
+
+### Next
+- Cherry-pick the footer `©` fix to `main` if it should ship before `3d`.
+
+---
+
 ## 2026-12-08: Home on separate glass panes, work moved to branch `3d`
 
 **Branch:** `3d` (new, from local `main`) · **Goal:** Luan's desktop + mobile screenshots: break home's single glass sheet so the squids show more; keep the 3D work off `main` so a push doesn't deploy it.

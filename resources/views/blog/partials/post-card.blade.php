@@ -12,7 +12,7 @@
 @endphp
 <article class="relative {{ $card ? 'skl-glass skl-glass-card px-5 py-6 transition-colors hover:border-skl-pink/50 sm:px-7 dark:hover:border-skl-yellow/50' : 'py-7 lg:py-8 border-b skl-rule' }}">
     @if ($lead && $post->coverUrl())
-        <figure class="mb-6 aspect-[16/9] overflow-hidden rounded-sm bg-skl-black/5 dark:bg-skl-white/5">
+        <figure class="mb-6 aspect-[16/9] overflow-hidden {{ $card ? 'rounded-lg' : 'rounded-sm' }} bg-skl-black/5 dark:bg-skl-white/5">
             <img src="{{ $post->coverUrl() }}" alt="{{ $post->cover_alt ?? '' }}" class="h-full w-full object-cover">
         </figure>
     @endif
