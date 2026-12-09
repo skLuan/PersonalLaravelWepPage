@@ -39,6 +39,9 @@ beforeEach(() => {
     document.body.append(container);
     motion = stubReducedMotion(false);
     setScrollY(0);
+    // jsdom's selector engine adds two document listeners the first time it
+    // runs (PortfolioLevel queries the page); start it before counting.
+    document.querySelector('[data-depth]');
     listeners = trackListeners();
 });
 
@@ -236,7 +239,7 @@ describe('Squid model', () => {
 describe('Scroll', () => {
     it('moves the camera with the scroll position and scatters past the threshold', async () => {
         const world = makeWorld();
-        const level = await world.loadLevel(PortfolioLevel);
+        const level = await world.loadLevel(BlogLevel);
         const { scrollFactor } = level.config.camera;
         const states = () => [...new Set(level.vehicles.map((v) => v.stateController.state))];
 

@@ -32,11 +32,14 @@ function createSquid(geometry, material, { maxSpeed = 5, swim = null, phase = 0,
     vehicle.neighborhoodRadius = 10;
     vehicle.stateController = new VehicleStateController(vehicle, { orbitRadius, orbitDirection });
     vehicle.swim = 0;
+    /** Sonar contact glow, 0..1 (set by PortfolioLevel; 0 elsewhere). */
+    vehicle.glow = 0;
 
     if (swim) {
         mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, drawnMaterial) => {
             swim.uPhase.value = phase;
             swim.uSwim.value = vehicle.swim;
+            swim.uGlow.value = vehicle.glow;
             // The material is shared, so force the upload for this draw.
             drawnMaterial.uniformsNeedUpdate = true;
         };

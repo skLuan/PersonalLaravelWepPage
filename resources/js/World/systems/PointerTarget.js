@@ -34,6 +34,8 @@ class PointerTarget {
         this.screen = null; // { x, y } client coordinates of the target
         this.target = new Vector3(0, 0, 0); // world point; read by the level
         this.touched = false;
+        /** Where it rests before any input; a level may move it (config.pointerPark). */
+        this.parkSpot = { ...PARK };
 
         this._plane = new Plane(new Vector3(0, 1, 0), 0);
         this._ray = new Raycaster();
@@ -84,7 +86,7 @@ class PointerTarget {
     park() {
         if (this.touched) return;
         const { left, top, width, height } = this.getRect();
-        this.#aim(left + width * PARK.x, top + height * PARK.y);
+        this.#aim(left + width * this.parkSpot.x, top + height * this.parkSpot.y);
     }
 
     /**
@@ -108,4 +110,4 @@ class PointerTarget {
     dispose() {}
 }
 
-export { PointerTarget };
+export { PointerTarget, PARK };

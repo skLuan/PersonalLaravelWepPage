@@ -1,5 +1,6 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
+import plugin from 'tailwindcss/plugin';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -50,5 +51,11 @@ export default {
     },
     darkMode: 'class',
 
-    plugins: [forms],
+    plugins: [
+        forms,
+        // Touch-first copy ("Tap" vs "Click"): pointer-coarse:hidden / pointer-coarse:inline.
+        plugin(({ addVariant }) => {
+            addVariant('pointer-coarse', '@media (pointer: coarse)');
+        }),
+    ],
 };

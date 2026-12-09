@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import { createCamera } from "./components/camera.js";
 import { createScene } from "./components/scene.js";
 import { createSubmarine } from "./components/submarine.js";
-import { PointerTarget } from "./systems/PointerTarget.js";
+import { PARK, PointerTarget } from "./systems/PointerTarget.js";
 import { SubmarinePatrol } from "./systems/SubmarinePatrol.js";
 import { createDirectionalLight, createHemisphereLight } from "./components/lights.js";
 import { helpers } from "./systems/helpers.js";
@@ -108,6 +108,7 @@ class World {
         this.camera.lookAt(0, 0, 0);
         this.#onScroll();
         level.tick(0); // place the agents before the first frame
+        this.pointer.parkSpot = level.config.pointerPark ?? PARK;
         this.pointer.park();
         this.loop.render();
         return level;

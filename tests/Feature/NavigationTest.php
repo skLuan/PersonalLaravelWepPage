@@ -36,6 +36,21 @@ class NavigationTest extends TestCase
         $this->assertStringContainsString('href="' . route('locale.switch', $other) . '"', $header);
     }
 
+    #[DataProvider('pages')]
+    public function test_mobile_header_has_a_labelled_menu_button_for_the_menu(string $url, string $current): void
+    {
+        $html = $this->get($url)->assertOk()->getContent();
+        $start = strpos($html, 'id="mobile-header"');
+        $header = substr($html, $start, strpos($html, '<main', $start) - $start);
+
+        // The button says "Menu" in words (not only an icon) and controls the menu sheet.
+        $this->assertMatchesRegularExpression(
+            '#<button id="burger-menu-btn"[^>]*aria-controls="mobile-menu"[^>]*aria-expanded="false">.*?'.preg_quote(__('messages.nav.menu', [], $current), '#').'</span>#s',
+            $header
+        );
+        $this->assertStringContainsString('id="mobile-menu"', $header);
+    }
+
     public function test_the_burger_menu_no_longer_holds_them(): void
     {
         $html = $this->get('/es')->getContent();

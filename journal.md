@@ -104,6 +104,38 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-08: Portfolio "Ping" (sea, space, screen) + mobile menu button
+
+**Branch:** `claude/portfolio-interactive-ocean-space-d9923b` (worktree; nothing committed) · **Goal:** Luan: an interactive portfolio like the home, themed sea / universe / digital space ("the black can be one or all"), and a mobile menu button that reads as a menu button.
+
+### Done
+- Concept "Ping" (brief, 3 concepts, palette, motion, compositions in the new `docs/DESIGN.md`): the page is a sonar. The submarine pings every 7 s, a click/tap on the water pings there, hovering/focusing a project or CTA pings; rings light the particle field and make squids glow. One black: scrolling moves a single `depth` driver from sea (plankton) to space (stars) to screen (pixel grid).
+- 3D: `components/abyssField.js`, `components/sonar.js`, `PortfolioLevel` rewritten (depth from `[data-depth]`, pings, school follows the camera, theme observer), `uGlow` in `squidSwim.js` + `vehicle.glow`, `config.submarinePark` → `SubmarineController.parkSpot`. `<x-three-canvas>` is now `fixed inset-0` (home too: before, a strip at the bottom showed no canvas).
+- `portfolio.blade.php` rebuilt: hero (one `<h1>`, project count, CTAs), projects as a numbered list with a skill filter (`projectFilter.js`), two depth bands, "What I do", about + contact (mailto from `config('site.email')`, social pills). `PortfolioController` passes only skills that have projects. New lang keys in en/es; unused old keys removed.
+- Mobile header: labelled "Menu" pill (`aria-expanded`, becomes X), full-screen menu panel with big links + socials, Escape/outside-click close, scroll lock; compact EN/ES switcher; bottom bar removed, floating back-to-top (it used `translateX`, which caused horizontal overflow on phones; now opacity/scale).
+- Small fixes: email icon `akar-icons:mail-fill` (doesn't exist) → `akar-icons:envelope` in `config/site.php`; footer "Â©" → "©"; Tailwind variant `pointer-coarse` ("tap" vs "click" copy).
+- Tests: `tests/js/unit/portfolio.test.js` (new), `ui.test.js` (filter, new menu), `world.test.js`, memory spec (level switching ends on portfolio), `tests/Feature/PortfolioPageTest.php` (new), `NavigationTest` (labelled menu button). Docs: architecture (mobile header, portfolio level, tree), development (tests), plan.
+
+### ✅ Works (verified)
+- `vitest` **72 passed**; memory tests **7 passed** (0 leftover GL objects/listeners); `php artisan test` all new tests pass, 1 failure = the known `SeoTest` sitemap (`short_open_tag`).
+- Playwright on a production build (container on :8090), light + dark, 1440×900 and 390×844: no horizontal overflow, no console errors, idle motion present, CLS 0.045 desktop / 0.001 mobile, desktop LCP 2.3 s, ~94 fps scrolling (SwiftShader). Every hover target reacts. Dark and light both readable in every section, including the open menu.
+- axe: no violations from the new page content.
+
+### ❌ Broken / not working
+- Mobile LCP 3.6 s on the throttled phone (target 2.5 s); probably the sitewide Google Fonts CSS. Added to plan.md.
+- axe contrast: pink `#DC105F` links on the dark desktop header (4.05:1) and footer (3.61:1), pre-existing, sitewide. Added to plan.md.
+- `/es/portfolio` shows English project descriptions (DB field is single-language). Added to plan.md.
+
+### ❔ Not verified
+- Real GPU / real phones and Safari/Firefox (only headless Chromium with SwiftShader). Whether 3000 points + blur glass hold 60 fps on a low-end phone.
+- The compact language link colour fix (white instead of pink) was made after the last axe run.
+- Luan's taste on the copy (hero lead, band lines) — written by me in both languages; adjust in `resources/lang/*/portfolio.php`.
+
+### Next
+- Luan reviews it live and decides on a commit. Then the plan follow-ups: project translations, dark pink token, fonts/LCP, favicon + OG image, project detail pages.
+
+---
+
 ## 2026-12-03 (3): Glass over the sea, darker dark mode, home level, slower school
 
 **Branch:** `feature/submarine` (main checkout, on top of the uncommitted submarine work; nothing committed) · **Goal:** Luan's screenshots: darker background; the post list as glass so the squids and the sub show through, legibility first; the same on home with its own level; slower motion.

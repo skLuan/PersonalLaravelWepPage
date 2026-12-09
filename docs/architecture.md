@@ -83,7 +83,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 - The `SetLocale` middleware (alias `setlocale`) runs on the `{locale}`-prefixed group and the unprefixed fallback group. It sets `App::setLocale()`, saves the locale in the session, and sets `URL::defaults(['locale' => …])`, so `route('blog.show', ['post' => $slug])` works without passing a locale. It also **removes `locale` from the route parameters** (`forgetParameter`), because Laravel passes route parameters to controllers by position: `BlogController::show(string $slug)` gets the slug, not `es`.
 - Strings live in `resources/lang/{en,es}/messages.php` (nav, home, footer, language switcher), `portfolio.php` and `blog.php`. The keys are flat with dots (`'hero.name'`).
 - `<x-language-switcher />` links to `route('locale.switch', $locale)`. Default `variant="dropdown"` (desktop navbar): fixed ids and an inline script, so render it **once** per page. `variant="inline"` (mobile header): every locale as a plain link, the current one marked `aria-current`; safe to repeat. `NavigationTest` checks both.
-- **Mobile header** (`#mobile-header` in `components/navbar/main.blade.php`, `lg:hidden`, every page): `sticky top-0`, so it takes its own space and no page needs extra top padding. On blog pages its first row is the category bar; the last row always holds the theme toggle and the inline language switcher. The burger menu (bottom right) holds only the links and social icons.
+- **Mobile header** (`#mobile-header` in `components/navbar/main.blade.php`, `lg:hidden`, every page): `sticky top-0`, so it takes its own space and no page needs extra top padding. On blog pages its first row is the category bar; the last row holds the theme toggle, the compact inline language switcher (`<x-language-switcher variant="inline" compact />`, codes EN/ES) and the menu button `#burger-menu-btn` (`.skl-menu-btn`: a pill with three bars + the word "Menu", `aria-expanded`, turns yellow with an X when open). It opens `#mobile-menu` (`.skl-menu-panel`, full screen under the header, clip-path reveal): big page links with the current one marked, then the social icons. `menu_buton.js` toggles `.is-open` + `html.skl-menu-open` (scroll lock) and closes on outside click, link click, Escape (focus back to the button) or when the viewport reaches `lg`. Back-to-top is a floating round button (`#top-btn`, bottom right, phones only). (Until 2026-12-08 the burger lived in a fixed bottom bar `#mobile-navbar`.)
 - The layout sets `<html lang dir>`, with RTL support ready for `ar`, `he`, `fa` and `ur`.
 - Blog content is localized per row (see Blog). `develop/multilang` is superseded and should not be merged.
 
@@ -91,7 +91,7 @@ History: Notion → `binshops/laravel-blog` (April 2025) → own models + Filame
 
 | File | Role |
 |---|---|
-| `resources/js/app.js` | Loaded on every page: iconify-icon, Alpine, `menu_buton.js` (mobile menu and back-to-top), `darkMode_button.js`. |
+| `resources/js/app.js` | Loaded on every page: iconify-icon, Alpine, `menu_buton.js` (mobile menu and back-to-top), `darkMode_button.js`, `projectFilter.js` (no-op without `[data-project-filter]`). |
 | `resources/js/3dMain.js` | Separate Vite entry (~2 kB). Finds `#scene-container`, waits for the browser to be idle, then loads three.js/yuka with a dynamic `import()`. It creates one `World`, loads the level named by `data-level` on the container (or by the URL: `/blog` → blog, otherwise portfolio) and starts it. Exports `ready`, a promise that resolves to the World. |
 | `resources/css/app.css` | Tailwind layers and global typography, plus the reading components (`skl-paper`, `skl-prose`, `skl-progress`, …, see below). (`resources/sass/` is legacy and is no longer a Vite input.) |
 | `tailwind.config.js` | `skl-*` colors, `skl-titles` / `skl-nunito` / `skl-reading` (Literata) fonts, `darkMode: 'class'`. |
@@ -112,14 +112,17 @@ World/
 │                                      scroll / visibility / reduced-motion input; loadLevel(), dispose()
 ├── levels/
 │   ├── Level.js                       base level: path + school of squids, onScroll/onResize, dispose()
-│   ├── HomeLevel.js PortfolioLevel.js BlogLevel.js config only (colors, waypoints, speed)
+│   ├── HomeLevel.js BlogLevel.js      config only (colors, waypoints, speed)
+│   ├── PortfolioLevel.js              "Ping": abyss field + sonar + depth driver (see Portfolio level)
 │   └── index.js                       registry { id → Level } + levelFor({ id, pathname })
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
 │   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place
 │   ├── squid.js                       Yuka vehicle + mesh (shared geometry/material), state controller
 │   ├── squidModel.js                  loads the .glb, bakes its parts into one geometry (+ material)
-│   └── squidSwim.js                   tentacle weights (aTentacle) + vertex-shader patch for the swim motion
+│   ├── squidSwim.js                   tentacle weights (aTentacle) + vertex-shader patch for the swim motion (+ uGlow)
+│   ├── abyssField.js                  one Points cloud: plankton → stars → pixel grid by uDepth, lit by pings
+│   └── sonar.js                       pooled flat rings: emit(x,z), tick, glowAt(x,z)
 └── systems/
     ├── Loop.js                        setAnimationLoop → tick(delta) on every updatable; delta capped at 0.1 s
     ├── Resizer.js                     camera aspect + canvas size, one update per frame, pixel ratio ≤ 1.5
@@ -143,6 +146,8 @@ World/
 **Tentacles:** the `.glb` has no bones or animations, so the arms move in the vertex shader (`squidSwim.js`). After merging, `squidModel.js` gives every vertex an `aTentacle` attribute (weight 0 on the mantle/head → 1 at the arm tips, and its angle around the body axis), measured from `config.squids.model.tentacles.anchor` (where the arms leave the head) and `reach`. The level patches the shared material once (`onBeforeCompile`, one program for every level) and advances `uTime` in `tick()`. Each vehicle eases `vehicle.swim` (0..1) toward its speed; just before its mesh is drawn, `onBeforeRender` writes that and the squid's random phase into the shared uniforms (`material.uniformsNeedUpdate`). Idle squids wave their arms (`amplitude`); fast ones beat faster and stream the arms back (`trail`). Both are fractions of `model.length`; `tentacles: null` keeps the model rigid. Cones get no patch.
 
 **Home level:** `HomeLevel` (data-level `home` on the home page, or a bare `/`, `/en`, `/es` path in `levelFor`): pink path in the open water right of the name, its own `narrowWaypoints` behind the title on phones, and the slowest school (`maxSpeed` 2.2; the base `Level` is 3, it was 5 before 2026-12-03).
+
+**Portfolio level ("Ping"):** the page is a sonar screen; the design brief is in [DESIGN.md](DESIGN.md). `PortfolioLevel` hides the path line and adds an `abyssField` (3000 points) and a `Sonar`. One driver, `depth` (0 sea → 0.5 space → 1 screen), comes from the `[data-depth]` sections of `portfolio.blade.php` (their centres are measured on load/resize, never per scroll event) and is eased in `tick()`; the field's shader morphs drifting plankton into twinkling stars into a snapped pink/yellow pixel grid. Pings: the submarine sends one every 7 s at rest (first after 1.2 s), a click/tap on empty water sends one there (ray to the y = 0 plane), and hovering or focusing a `[data-ping]` element (project rows, CTAs, mail link) sends one at most every 1.2 s per element. Up to 4 rings feed `uPings` so the field brightens where a ring passes, and squids under a ring glow (`vehicle.glow` → `uGlow` in the swim shader, decays ~1.6/s). The school follows the camera in steps of 24 units so it stays on screen while scrolling. The colours follow the theme (`MutationObserver` on `<html class>`). Under reduced motion there are no pings and the depth snaps. The level sets `config.submarinePark` (right edge) and `World.loadLevel` passes it to `SubmarineController.parkSpot`. `<x-three-canvas>` is `fixed inset-0` (it used to start below the header, which left a strip uncovered at the bottom). Projects are filtered by skill with `resources/js/projectFilter.js` (`[data-project-filter]` buttons with `aria-pressed`, rows with `data-skills`, live status text).
 
 **Add a level:** create `levels/FooLevel.js` extending `Level` with `static id = "foo"` and a `static config`, register it in `levels/index.js`, and render `<x-three-canvas level="foo" />` (or route by URL in `levelFor`). Override `load`, `tick`, `onScroll` or `dispose` for different behaviour; everything added under `this.root` or pushed to `this.disposables` is freed automatically.
 

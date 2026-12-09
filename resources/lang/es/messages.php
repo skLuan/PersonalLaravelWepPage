@@ -8,6 +8,7 @@ return [
     'nav.home' => 'Inicio',
     'nav.blog' => 'Blog',
     'nav.portfolio' => 'Portafolio',
+    'nav.menu' => 'Menú',
     'nav.toggle_navigation' => 'Alternar navegación',
 
     // Home page

@@ -52,13 +52,17 @@ test('switching levels 20 times frees each level', async ({ page }) => {
     const { cdp, errors } = await open(page, 'portfolio');
     const before = await measure(page, cdp);
 
-    for (let i = 0; i < 20; i++) {
+    // Levels differ in size (the portfolio has its field and sonar), so end on
+    // the level we started with and compare like with like.
+    const order = ['blog', 'home', 'portfolio'];
+    for (let i = 0; i < 21; i++) {
         await page.evaluate(async (id) => {
             const { world, levels } = window.__3d;
             await world.loadLevel(levels[id]);
-        }, ['portfolio', 'blog', 'home'][i % 3]);
+        }, order[i % 3]);
         await page.waitForTimeout(100);
     }
+    await page.waitForTimeout(1500); // same settle time as open(): the first sonar ping has drawn
 
     const after = await measure(page, cdp);
     const delta = diff(before, after);

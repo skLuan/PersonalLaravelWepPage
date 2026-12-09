@@ -47,7 +47,7 @@ return [
         ],
         'email' => [
             'url' => 'mailto:' . env('SITE_CONTACT_EMAIL', 'info@luane.online'),
-            'icon' => 'akar-icons:mail-fill',
+            'icon' => 'akar-icons:envelope',
             'label_key' => 'messages.social.email',
         ],
     ],

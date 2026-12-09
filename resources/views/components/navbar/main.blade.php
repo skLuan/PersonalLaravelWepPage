@@ -11,54 +11,14 @@
     }
 @endphp
 
-{{-- Mobile navigation --}}
-<nav id="mobile-navbar" aria-label="{{ __('messages.a11y.main_nav') }}"
-    class="z-50 lg:hidden p-4 fixed w-full bottom-0 bg-skl-white dark:bg-skl-black border-t-skl-grey border-t shadow-sm">
-    <div class="z-50 absolute right-0 bottom-32 flex flex-row transition-all">
-        <button id="burger-menu-btn" type="button"
-            class="border border-skl-purple rounded-full p-2 mr-4 bg-skl-white-true dark:bg-skl-black flex"
-            aria-controls="mobile-menu" aria-expanded="false" aria-label="{{ __('messages.nav.toggle_navigation') }}">
-            <iconify-icon class="icony text-2xl text-skl-pink transition-all m-auto" icon="tabler:menu-3"
-                width="32" height="32" aria-hidden="true"></iconify-icon>
-        </button>
-        <button id="top-btn" type="button"
-            class="flex border border-skl-purple rounded-full p-2 mr-2 bg-skl-white-true dark:bg-skl-black"
-            aria-label="{{ __('messages.a11y.back_to_top') }}">
-            <iconify-icon class="text-2xl text-skl-pink transition-all m-auto min-w-8"
-                icon="tabler:arrow-bar-to-up" width="32" height="32" aria-hidden="true"></iconify-icon>
-        </button>
-    </div>
-
-    <div id="mobile-menu"
-        class="absolute rounded-sm transition-all translate-x-full invisible right-0 bottom-16 min-h-44 bg-skl-black-90 text-skl-white border border-skl-pink w-10/12 p-4">
-        <ul>
-            <li class="p-1">
-                <a class="block text-lg no-underline font-bold text-skl-pink hover:text-skl-purple transition-all"
-                    href="{{ url('/') }}" {{ $current(request()->routeIs('home')) }}>{{ __('messages.nav.home') }}</a>
-            </li>
-            <li class="p-1">
-                <a class="block text-lg no-underline font-bold text-skl-pink hover:text-skl-purple transition-all"
-                    href="{{ url('/blog') }}" {{ $current($isBlog) }}>{{ __('messages.nav.blog') }}</a>
-            </li>
-            <li class="p-1">
-                <a class="block text-lg no-underline font-bold text-skl-pink hover:text-skl-purple transition-all"
-                    href="{{ url('/portfolio') }}" {{ $current(request()->routeIs('portfolio')) }}>{{ __('messages.nav.portfolio') }}</a>
-            </li>
-        </ul>
-        <p id="mobile-social-heading" class="pb-2 pt-2 font-bold">{{ __('messages.footer.follow_me') }}</p>
-        <ul class="flex flex-row flex-wrap gap-2" aria-labelledby="mobile-social-heading">
-            @foreach ($socialLinks as $link)
-                <li>
-                    <a class="inline-flex p-1" href="{{ $link['url'] }}"
-                        @unless (str_starts_with($link['url'], 'mailto:')) target="_blank" rel="noopener noreferrer" @endunless>
-                        <iconify-icon class="text-2xl" icon="{{ $link['icon'] }}" width="24" height="24" aria-hidden="true"></iconify-icon>
-                        <span class="sr-only">{{ $link['label'] }}</span>
-                    </a>
-                </li>
-            @endforeach
-        </ul>
-    </div>
-</nav>
+{{-- Mobile: back to top (the menu lives in the mobile header below). --}}
+<div class="lg:hidden fixed bottom-4 right-4 z-50 transition duration-300" style="opacity: 0; transform: scale(0.6)">
+    <button id="top-btn" type="button"
+        class="flex h-12 w-12 items-center justify-center rounded-full border border-skl-white/30 bg-skl-black text-skl-white-true shadow-lg shadow-skl-black/30 transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-skl-yellow"
+        aria-label="{{ __('messages.a11y.back_to_top') }}">
+        <iconify-icon class="text-2xl" icon="tabler:arrow-bar-to-up" width="24" height="24" aria-hidden="true"></iconify-icon>
+    </button>
+</div>
 
 {{-- Desktop navigation --}}
 <header class="hidden lg:block fixed top-0 z-40 w-full">
@@ -123,9 +83,10 @@
     @endif
 </header>
 
-{{-- Mobile header (every page): blog categories (blog only), then theme and
-     language. Sticky, not fixed: it takes its own space at the top of the
-     page, so no page needs extra top padding for it. --}}
+{{-- Mobile header (every page): blog categories (blog only), then theme,
+     language and the Menu button; the menu opens as a sheet under it
+     (resources/js/menu_buton.js). Sticky, not fixed: it takes its own space
+     at the top of the page, so no page needs extra top padding for it. --}}
 <div id="mobile-header" class="lg:hidden sticky top-0 z-40 w-full bg-skl-black text-skl-white border-b border-b-skl-grey shadow-sm">
 @if ($isBlog)
     <nav aria-label="{{ __('blog.categories') }}" class="border-b border-b-skl-grey">
@@ -147,17 +108,52 @@
         </ul>
     </nav>
 @endif
-    <div class="flex items-center justify-between gap-4 px-4 py-2">
+    <div class="flex items-center gap-3 px-4 py-2">
         <x-darkmode-button />
-        <x-language-switcher variant="inline" />
+        <x-language-switcher variant="inline" compact />
+        <button id="burger-menu-btn" type="button" class="skl-menu-btn ml-auto"
+            aria-controls="mobile-menu" aria-expanded="false">
+            <span class="skl-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>{{ __('messages.nav.menu') }}</span>
+        </button>
     </div>
+
+    <nav id="mobile-menu" aria-label="{{ __('messages.a11y.main_nav') }}" class="skl-menu-panel">
+        <ul class="list-none px-5 pt-6">
+            @foreach ([
+                ['url' => url('/'), 'label' => __('messages.nav.home'), 'active' => request()->routeIs('home', 'home.fallback')],
+                ['url' => url('/blog'), 'label' => __('messages.nav.blog'), 'active' => $isBlog],
+                ['url' => url('/portfolio'), 'label' => __('messages.nav.portfolio'), 'active' => request()->routeIs('portfolio*')],
+            ] as $item)
+                <li class="skl-menu-item border-b border-skl-white/10" style="--i: {{ $loop->index }}">
+                    <a class="skl-menu-link" href="{{ $item['url'] }}" {{ $current($item['active']) }}>{{ $item['label'] }}</a>
+                </li>
+            @endforeach
+        </ul>
+        @if ($socialLinks->isNotEmpty())
+            <div class="skl-menu-item px-5 pb-10 pt-10" style="--i: 3">
+                <p id="mobile-social-heading" class="p-0 font-skl-titles text-xs font-medium uppercase tracking-[0.14em] text-skl-white/70">{{ __('messages.footer.follow_me') }}</p>
+                <ul class="mt-3 flex list-none flex-row flex-wrap gap-2 p-0" aria-labelledby="mobile-social-heading">
+                    @foreach ($socialLinks as $link)
+                        <li>
+                            <a class="flex h-11 w-11 items-center justify-center rounded-full border border-skl-white/25 p-0 text-skl-white-true no-underline transition-colors hover:border-skl-yellow hover:text-skl-yellow focus:text-skl-yellow" href="{{ $link['url'] }}"
+                                @unless (str_starts_with($link['url'], 'mailto:')) target="_blank" rel="noopener noreferrer" @endunless>
+                                <iconify-icon class="text-xl" icon="{{ $link['icon'] }}" width="20" height="20" aria-hidden="true"></iconify-icon>
+                                <span class="sr-only">{{ $link['label'] }}</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+    </nav>
 </div>
 
 @if ($isBlog)
     {{-- Mobile: search floating above the menu buttons --}}
     @include('blog.partials.nav-search', [
         'id' => 'mobile-blog-search-input',
-        'formClass' => 'lg:hidden fixed right-0 bottom-48 z-50 flex flex-row items-center gap-2 mr-4',
+        'formClass' => 'lg:hidden fixed right-4 bottom-20 z-50 flex flex-row items-center gap-2',
         'openClass' => 'w-[70vw] px-3 border opacity-100 visible',
         'closedClass' => 'w-0 px-0 border-0 opacity-0 invisible',
         'inputClass' => 'bg-skl-black-90 border-skl-pink rounded-full py-2 text-skl-white transition-all duration-300',

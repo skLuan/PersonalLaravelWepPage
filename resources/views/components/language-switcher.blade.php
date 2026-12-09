@@ -1,6 +1,7 @@
 {{-- variant="dropdown" (desktop navbar, one per page: fixed ids + script)
-     variant="inline"   (mobile menu: plain links, can repeat, no script) --}}
-@props(['currentLocale' => null, 'variant' => 'dropdown'])
+     variant="inline"   (mobile header: plain links, can repeat, no script)
+     compact            (inline only: shows EN / ES, the full name stays for screen readers) --}}
+@props(['currentLocale' => null, 'variant' => 'dropdown', 'compact' => false])
 
 @php
     $currentLocale = $currentLocale ?? app()->getLocale();
@@ -19,10 +20,10 @@
             <li>
                 @if ($locale === $currentLocale)
                     <span aria-current="true" lang="{{ $locale }}"
-                        class="block px-2 py-1 rounded-sm text-sm font-bold bg-skl-purple text-skl-white-true">{{ $localeNames[$locale] ?? strtoupper($locale) }}</span>
+                        class="flex items-center rounded-sm bg-skl-purple font-bold text-skl-white-true {{ $compact ? 'min-h-[32px] px-2 text-xs tracking-[0.08em]' : 'px-2 py-1 text-sm' }}"><x-locale-label :locale="$locale" :name="$localeNames[$locale] ?? strtoupper($locale)" :compact="$compact" /></span>
                 @else
                     <a href="{{ route('locale.switch', $locale) }}" hreflang="{{ $locale }}" lang="{{ $locale }}"
-                        class="block px-2 py-1 rounded-sm text-sm text-skl-pink hover:text-skl-purple transition-colors">{{ $localeNames[$locale] ?? strtoupper($locale) }}</a>
+                        class="flex items-center rounded-sm no-underline transition-colors {{ $compact ? 'min-h-[32px] p-0 px-2 text-xs font-bold tracking-[0.08em] text-skl-white hover:text-skl-yellow focus:text-skl-yellow' : 'px-2 py-1 text-sm text-skl-pink hover:text-skl-purple' }}"><x-locale-label :locale="$locale" :name="$localeNames[$locale] ?? strtoupper($locale)" :compact="$compact" /></a>
                 @endif
             </li>
         @endforeach
