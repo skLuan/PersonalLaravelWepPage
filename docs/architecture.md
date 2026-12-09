@@ -125,6 +125,7 @@ World/
 │   ├── squidSwim.js                   tentacle weights (aTentacle) + vertex-shader patch for the swim motion (+ uGlow)
 │   ├── abyssField.js                  one Points cloud: plankton → stars → pixel grid by uDepth, lit by pings
 │   ├── sonar.js                       pooled flat rings: emit(x,z), tick, glowAt(x,z)
+│   ├── lightShafts.js                 daylight bands under the school (one shared quad + shader), opacity-driven
 │   └── sourceMarkers.js               placeholder dots for food sources: one InstancedMesh per kind
 ├── ecosystem/                         the ecosystem's rules, no three.js (docs/ecosystem.md)
 │   ├── Ecosystem.js                   sources, hunger, school choice, foraging, predators, deaths, hatch; ECOSYSTEM_CONFIG
@@ -138,13 +139,17 @@ World/
     ├── PointerTarget.js               mouse / touch point projected onto the y = 0 plane (what the squids chase)
     ├── SubmarinePatrol.js             the submarine: a Yuka vehicle looping the level path
     ├── FoodDropper.js                 pellets the patrolling sub drops (every 3 s); squids go for them
-    ├── ecosystemPanel.js              the lab's DOM panel: stats, hunger bars, rule sliders, time scale, seed
+    ├── Daylight.js                    day/night from the page theme: light intensities, shafts, squid night glow
+    ├── ecosystemPanel.js              the lab's DOM panel: stats, hunger bars, rule sliders, time scale, seed, copy rules
+    ├── labLabels.js                   the lab's DOM labels: food left per source, squid numbers (pooled spans)
     ├── helpers.js                     grid + axes (only with ?debug3d)
     ├── LoaderManager.js               shared THREE.LoadingManager (used by squidModel.js)
     └── coordenatesSettler.js          not used yet (kept for DOM-driven paths, Phase 2)
 ```
 
-**Ecosystem lab (E0):** `Ecosystem` (`ecosystem/Ecosystem.js`) holds the rules of [ecosystem.md](ecosystem.md) with no rendering and a seeded RNG, so a run can be replayed and tested. A level feeds it the avatar (the pointer target), the visible rect of the y = 0 plane and the squids' real positions, calls `step(dt)`, and gets back events (`starved`, `caught`, `lost`, `found`, `born`, `cycleEnd`, `hatch`) and, per squid, a `target` and a `speed`. `LabLevel` is the only user so far: it creates all 10 squid slots once (dead ones hidden and `active = false`), steers each live one with `stateController.setFood(target, { speedBoost: speed })`, splits big deltas into ≤ 50 ms substeps (time scale up to 16×), pauses the sub's pellets while loaded, and shows the sources with `sourceMarkers.js` (plant cyan, predator red, drift pale, avatar yellow-white). The panel's sliders write into `eco.config` and call `eco.refreshSources()`; `window.__lab` exposes the level in the console. `npm run calibrate` prints a headless table (5/10 squids × five scenarios). Home, blog and portfolio don't use the sim yet.
+**Day and night (E2):** `World` owns a `Daylight` (an updatable). Night = `<html class="dark">` (so auto follows the visitor's hour at entry, and an explicit light/dark choice wins); it re-reads on the `themechange` event. Day: directional 8 / hemisphere 1 and soft light shafts under the school (`lightShafts.js`, tinted on the light page, additive on a dark one). Night: directional 2.5 / hemisphere 0.35, no shafts, and `Level.updateSwim()` sets each squid's `glow` to a pulse of `daylight.glow`. Changes ease over ~1 s, or apply at once when the loop is idle (reduced motion). A level opts out with `config.dayNight: false`: **the portfolio does**, so Ping keeps its reference look (day lighting, no shafts, its own sonar glow). The shafts are always drawn (opacity 0 at night), so switching never creates GPU objects.
+
+**Ecosystem lab (E0):** `Ecosystem` (`ecosystem/Ecosystem.js`) holds the rules of [ecosystem.md](ecosystem.md) with no rendering and a seeded RNG, so a run can be replayed and tested. A level feeds it the avatar (the pointer target), the visible rect of the y = 0 plane and the squids' real positions, calls `step(dt)`, and gets back events (`starved`, `caught`, `lost`, `found`, `born`, `cycleEnd`, `hatch`) and, per squid, a `target` and a `speed`. `LabLevel` is the only user so far: it creates all 10 squid slots once (dead ones hidden and `active = false`), steers each live one with `stateController.setFood(target, { speedBoost: speed })`, splits big deltas into ≤ 50 ms substeps (time scale up to 16×), pauses the sub's pellets while loaded, shows the sources with `sourceMarkers.js` (plant cyan, predator red, drift pale, avatar yellow-white) and labels them with `labLabels.js` (food left on each source, a 1-based number on each squid). Food is only picked inside the view; off-screen squids swim back to the avatar and lagging ones speed up (`speed.catchUp*`). The panel's sliders write into `eco.config` and call `eco.refreshSources()`; `window.__lab` exposes the level in the console. `npm run calibrate` prints a headless table (5/10 squids × five scenarios). Home, blog and portfolio don't use the sim yet.
 
 **Lifecycle:** `new World(container)` → `await world.loadLevel(PortfolioLevel)` → `world.start()`. `loadLevel()` disposes the current level first. `world.dispose()` unloads the level, removes every DOM listener (they all share one `AbortController`), disposes geometries and materials, and calls `renderer.dispose()` + `forceContextLoss()`. All of this is covered by the memory tests (see [development.md](development.md#javascript-tests)).
 

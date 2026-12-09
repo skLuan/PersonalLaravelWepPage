@@ -5,6 +5,7 @@ import { createSubmarine } from "./components/submarine.js";
 import { PARK, PointerTarget } from "./systems/PointerTarget.js";
 import { SubmarinePatrol } from "./systems/SubmarinePatrol.js";
 import { FoodDropper } from "./systems/FoodDropper.js";
+import { Daylight } from "./systems/Daylight.js";
 import { createDirectionalLight, createHemisphereLight } from "./components/lights.js";
 import { helpers } from "./systems/helpers.js";
 import { Loop } from "./systems/Loop.js";
@@ -59,7 +60,8 @@ class World {
         const light = createDirectionalLight(8);
         light.position.set(-10, 16, 0);
         this.camera.add(light);
-        this.scene.add(this.camera, createHemisphereLight());
+        const hemisphere = createHemisphereLight();
+        this.scene.add(this.camera, hemisphere);
 
         this.loop = new Loop(this.camera, this.scene, this.renderer);
         this.resizer = new Resizer(container, this.camera, this.renderer, {
@@ -71,6 +73,19 @@ class World {
                 if (!this.loop.running) this.loop.render();
             },
         });
+
+        // Day/night from the page theme: lights, light shafts, squid glow (systems/Daylight.js).
+        this.daylight = new Daylight({
+            lights: { directional: light, hemisphere },
+            camera: this.camera,
+            signal,
+            onChange: () => {
+                if (this.loop.running) return;
+                this.daylight.settle();
+                if (this.running && !this.disposed) this.loop.render();
+            },
+        });
+        this.scene.add(this.daylight.root);
 
         this.#createSubmarine(signal);
         // Food drops from the patrolling sub; it only runs while a level (with squids) is loaded.
@@ -107,7 +122,8 @@ class World {
             return null;
         }
         this.level = level;
-        this.loop.updatables = [this.pointer, level, this.submarine, this.food];
+        this.loop.updatables = [this.pointer, level, this.submarine, this.food, this.daylight];
+        this.daylight.setEnabled(level.config.dayNight !== false);
 
         const { height } = level.config.camera;
         this.camera.position.set(0, height, 0);
@@ -122,7 +138,7 @@ class World {
 
     unloadLevel() {
         if (!this.level) return;
-        this.loop.updatables = [this.pointer, this.submarine];
+        this.loop.updatables = [this.pointer, this.submarine, this.daylight];
         this.food.clear();
         this.level.dispose();
         this.level = null;
@@ -147,6 +163,7 @@ class World {
         this.submarine.dispose();
         this.pointer.dispose();
         this.food.dispose();
+        this.daylight.dispose();
         this.loop.updatables = [];
 
         this.scene.traverse((object) => {

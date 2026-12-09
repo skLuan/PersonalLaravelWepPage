@@ -29,6 +29,30 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-09: Squids keep up with the scroll, lab labels, E2 day/night
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's calibration notes (off-screen squids return, fast scroll catch-up, counters on plants, squid numbers, new values) and E2.
+
+### Done
+- Ecosystem: off-screen squids (> `school.offscreen` 2 outside the view) go back to the avatar at `catchUp + 0.3/unit` (max 8×); school/forage squids > 12 from the avatar speed up the same way; food only picked inside the view (+4 margin). Event `return`. Headless view now follows the avatar like the camera. Defaults: catchChance 0.5, lureWeight 2 (Luan).
+- Lab: `labLabels.js` (food left on each source, 1-based number on each squid), panel rows numbered, "return" state shown.
+- **E2:** `Daylight` (World updatable) + `lightShafts.js`. Day: lights 8/1 + shafts (opacity 0.14, tinted on white, additive on dark). Night: lights 2.5/0.35, no shafts, squid glow pulse (0.45). Eased; instant when the loop is idle. `config.dayNight: false` on PortfolioLevel keeps Ping as it was.
+
+### ✅ Works (verified)
+- `npm test`: 10 files passed (new: off-screen return, food only in view, lab labels pooled, day/night + portfolio unchanged + shafts disposed).
+- `npm run test:memory` (Playwright container): **8 passed** (shafts are always drawn, so no GPU objects appear on a theme switch).
+- Browser (`http://localhost:8091`): lab labels follow squids/sources; light theme shows blue shafts, dark shows glowing squids; switching to light live eases lights to 8 and shafts to 0.14; portfolio loads with no console errors.
+- `npm run calibrate`: fast scroll no longer starves anyone (was 30 starved); predators still catch 24 (5 squids) / 38 (10 squids) in 20 min of non-stop fast scroll; everything else ~unchanged.
+
+### ❔ Not verified
+- Real GPU/phone performance of the shafts; how they look on a big screen.
+- `php artisan test` not rerun (no PHP/Blade change).
+
+### Next
+- E3: the comb-jelly avatar.
+
+---
+
 ## 2026-12-08 (6): Lab numbers as base, more sliders, E1 three-state theme
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's lab numbers (tuned at 4×) become the defaults; continue the plan.
