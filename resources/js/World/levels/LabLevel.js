@@ -5,6 +5,10 @@ import { createLabLabels } from "../systems/labLabels.js";
 
 /** Seconds between panel refreshes. */
 const PANEL_EVERY = 0.25;
+/** W A S D speed of the held jelly, in screen pixels per second. */
+const MOVE_SPEED = 380;
+/** Key → screen direction while the jelly is held. */
+const MOVE_KEYS = { KeyW: [0, -1], KeyA: [-1, 0], KeyS: [0, 1], KeyD: [1, 0] };
 /** Label colours per source kind (same as the markers) and for squids. */
 const LABEL_COLORS = {
     plant: "#35e0c2",
@@ -20,6 +24,10 @@ const LABEL_COLORS = {
  * (EcosystemDriver, as on home and blog, plus predators) with a debug layer
  * on top: source dots, food and squid labels, the calibration panel and an
  * event log. "debug off" hides all of it to watch the plain scene.
+ *
+ * Space (outside text fields) holds the jelly: the pointer no longer moves it,
+ * and W A S D do instead, so the panel can be used without dragging the
+ * school along.
  *
  * A demo to play with rules: nothing is saved (a reload starts from the
  * defaults in ecosystem/Ecosystem.js; "copy rules" puts them on the clipboard).
@@ -79,6 +87,8 @@ class LabLevel extends Level {
         this.markers.update(this.eco.sources);
 
         const pointer = this.world.pointer;
+        this.held = false;
+        this.keys = new Set();
         this.disposables.push({ dispose: () => pointer && (pointer.held = false) });
 
         this.events = new AbortController();
@@ -95,13 +105,13 @@ class LabLevel extends Level {
                     this.panel.syncSliders();
                 },
                 onMaxAlive: (count) => this.eco.setMaxAlive(count),
-                onHold: (held) => {
-                    if (pointer) pointer.held = held;
-                },
+                onHold: (held) => this.setHeld(held),
                 onDebug: (on) => this.setDebug(on),
             });
             document.body.append(this.panel.element, this.panel.logElement, this.panel.reopen);
             this.disposables.push(this.panel);
+
+            this.#listenToKeys(document);
 
             this.labels = createLabLabels({ camera: this.world.camera });
             document.body.append(this.labels.element);
@@ -114,6 +124,58 @@ class LabLevel extends Level {
         }
     }
 
+    /** Hold (decouple) the jelly: pointer input ignored, W A S D move it. */
+    setHeld(held) {
+        this.held = held;
+        if (this.world.pointer) this.world.pointer.held = held;
+        if (!held) this.keys.clear();
+        this.panel?.setHeld(held);
+    }
+
+    /** Space toggles the hold, W A S D steer while held. Text fields keep their keys. */
+    #listenToKeys(doc) {
+        const signal = this.events.signal;
+        const typing = (event) => event.target?.closest?.("input, textarea, select, [contenteditable]");
+        doc.addEventListener(
+            "keydown",
+            (event) => {
+                if (typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+                if (event.code === "Space") {
+                    event.preventDefault(); // no page scroll, no click on a focused button
+                    if (!event.repeat) this.setHeld(!this.held);
+                } else if (this.held && MOVE_KEYS[event.code]) {
+                    event.preventDefault();
+                    this.keys.add(event.code);
+                }
+            },
+            { signal }
+        );
+        doc.addEventListener(
+            "keyup",
+            (event) => {
+                if (event.code === "Space" && !typing(event)) event.preventDefault(); // a focused button clicks on keyup
+                this.keys.delete(event.code);
+            },
+            { signal }
+        );
+        doc.defaultView?.addEventListener("blur", () => this.keys.clear(), { signal });
+    }
+
+    /** Move the held jelly with the keys down (real time, not the sim's time scale). */
+    #moveHeld(delta) {
+        if (!this.held || !this.keys.size || !this.world.pointer) return;
+        let dx = 0;
+        let dy = 0;
+        for (const code of this.keys) {
+            dx += MOVE_KEYS[code][0];
+            dy += MOVE_KEYS[code][1];
+        }
+        const length = Math.hypot(dx, dy);
+        if (!length) return;
+        const step = (MOVE_SPEED * delta) / length;
+        this.world.pointer.moveScreenBy(dx * step, dy * step);
+    }
+
     /** Debug layer on/off: dots, labels, panel and log. The sim keeps running. */
     setDebug(on) {
         this.debug = on;
@@ -123,6 +185,7 @@ class LabLevel extends Level {
     }
 
     tick(delta) {
+        this.#moveHeld(delta);
         for (const event of this.ecosystem.tick(delta, this.timeScale)) this.#log(event);
         this.updateSwim(delta * this.timeScale);
         if (!this.debug) return;

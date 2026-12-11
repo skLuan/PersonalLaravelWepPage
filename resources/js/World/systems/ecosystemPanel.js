@@ -83,7 +83,7 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
         </div>
         <div data-body>
         <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-            <button type="button" data-hold aria-pressed="false">hold jelly</button>
+            <button type="button" data-hold aria-pressed="false" title="Space; then W A S D move the jelly">hold jelly (space)</button>
             <button type="button" data-debug-off>debug off</button>
         </div>
         <div style="margin-top:6px;display:flex;gap:6px;align-items:center">
@@ -145,19 +145,14 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
     setCollapsed((doc.defaultView?.innerWidth ?? 1024) < 640);
     collapse.addEventListener("click", () => setCollapsed(!body.hidden), { signal });
 
-    // Part 2: "hold jelly" freezes it where it is on screen.
+    // Part 2: "hold jelly" (or Space, handled by the level) freezes it on screen; W A S D then move it.
     const hold = root.querySelector("[data-hold]");
-    hold.addEventListener(
-        "click",
-        () => {
-            const held = hold.getAttribute("aria-pressed") !== "true";
-            hold.setAttribute("aria-pressed", String(held));
-            hold.textContent = held ? "release jelly" : "hold jelly";
-            hold.style.background = held ? "#5a3d00" : "#1b2333";
-            onHold(held);
-        },
-        { signal }
-    );
+    const showHeld = (held) => {
+        hold.setAttribute("aria-pressed", String(held));
+        hold.textContent = held ? "release jelly (space) · WASD" : "hold jelly (space)";
+        hold.style.background = held ? "#5a3d00" : "#1b2333";
+    };
+    hold.addEventListener("click", () => onHold(hold.getAttribute("aria-pressed") !== "true"), { signal });
     root.querySelector("[data-debug-off]").addEventListener("click", () => onDebug(false), { signal });
     reopen.addEventListener("click", () => onDebug(true), { signal });
 
@@ -254,6 +249,8 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
         logElement: log,
         /** The small button that turns debug back on. */
         reopen,
+        /** Reflect the hold state on the button (the level owns the state). */
+        setHeld: showHeld,
         /** Show or hide the panel and log (debug off leaves only `reopen`). */
         setDebug(on) {
             debug = on;

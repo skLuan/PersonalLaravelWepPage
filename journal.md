@@ -29,6 +29,24 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-11 (2): lab, Space holds the jelly, W A S D move it
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: hold jelly on the space bar; while held, W A S D move the avatar.
+
+### Done
+- `LabLevel`: Space toggles the hold (ignored in inputs/textareas/selects; preventDefault on keydown and keyup so the page doesn't scroll and a focused button doesn't click). Held: W A S D (diagonals normalised) move the target at 380 px/s, real time; keys cleared on release and on window blur.
+- `PointerTarget.moveScreenBy(dx, dy)`: moves the target even when held, clamped to the canvas.
+- Panel button shows the state ("release jelly (space) · WASD"); lab hint (en/es) mentions Space and W A S D.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new keyboard test: hold, move, stop, inputs keep Space, no move when released).
+- Browser `:8091/en/lab`: real Space press held it without scrolling; D for 1 s moved the target ~380 px and the jelly followed.
+
+### ❔ Not verified
+- Memory tests not rerun (only DOM listeners on the level's signal were added; the unit tests check removal of the lab DOM).
+
+---
+
 ## 2026-12-11: E4, plants, page-long food, sinking squids
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: continue with E4.

@@ -79,6 +79,19 @@ class PointerTarget {
         this.#aim(x, y);
     }
 
+    /**
+     * Move the target by (dx, dy) screen pixels, held or not (the lab's
+     * W A S D while the jelly is held). Stays inside the canvas.
+     */
+    moveScreenBy(dx, dy) {
+        if (!this.screen) return;
+        const { left, top, width, height } = this.getRect();
+        const x = Math.min(left + width, Math.max(left, this.screen.x + dx));
+        const y = Math.min(top + height, Math.max(top, this.screen.y + dy));
+        this.touched = true;
+        this.#aim(x, y);
+    }
+
     #aim(x, y) {
         this.screen = { x, y };
         this.tick(); // the loop may be stopped

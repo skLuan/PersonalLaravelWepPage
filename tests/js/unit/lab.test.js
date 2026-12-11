@@ -152,6 +152,47 @@ describe('LabLevel', () => {
         world.dispose();
     });
 
+    it('Space holds the jelly, W A S D move it, text fields keep their keys', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        const key = (type, code, target = document.body) => {
+            const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            return event;
+        };
+        world.pointer.setScreenTarget(400, 300);
+        const space = key('keydown', 'Space');
+        expect(space.defaultPrevented).toBe(true); // no page scroll
+        key('keyup', 'Space');
+        expect(level.held).toBe(true);
+        expect(world.pointer.held).toBe(true);
+        expect(document.querySelector('[data-hold]').getAttribute('aria-pressed')).toBe('true');
+
+        const start = { ...world.pointer.screen };
+        key('keydown', 'KeyD');
+        key('keydown', 'KeyS');
+        level.tick(0.5);
+        expect(world.pointer.screen.x).toBeGreaterThan(start.x + 50);
+        expect(world.pointer.screen.y).toBeGreaterThan(start.y + 50);
+        key('keyup', 'KeyD');
+        key('keyup', 'KeyS');
+        const stopped = { ...world.pointer.screen };
+        level.tick(0.5);
+        expect(world.pointer.screen).toEqual(stopped);
+
+        const input = document.querySelector('.ecosystem-panel [data-seed]');
+        key('keydown', 'Space', input); // typing in the seed field
+        expect(level.held).toBe(true);
+
+        key('keydown', 'Space');
+        expect(level.held).toBe(false);
+        expect(world.pointer.held).toBe(false);
+        key('keydown', 'KeyW');
+        level.tick(0.5);
+        expect(world.pointer.screen).toEqual(stopped); // W A S D only while held
+        world.dispose();
+    });
+
     it('keeps plants and predators inside a phone-wide view', async () => {
         const world = makeWorld();
         world.camera.aspect = 390 / 844;
