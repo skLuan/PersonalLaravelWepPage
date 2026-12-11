@@ -33,13 +33,7 @@ class HomeLevel extends Level {
         ecosystem: {
             seed: 3,
             rules: {},
-            plants: [
-                { fx: 0.55, z: -14 },
-                { fx: -0.5, z: 22 },
-                { fx: 0.5, z: 58 },
-                { fx: -0.5, z: 94 },
-                { fx: 0.5, z: 130 },
-            ],
+            plants: { from: -14, every: 36, fx: [0.55, -0.5] }, // one every 36 units to the page bottom
             predators: [],
             pellets: true,
         },

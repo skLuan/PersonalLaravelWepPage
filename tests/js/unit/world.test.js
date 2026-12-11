@@ -360,6 +360,27 @@ describe('Ecosystem on home and blog', () => {
         expect(portfolio.eco).toBeNull();
         world.dispose();
     });
+
+    it('spreads plants along the whole page and adds more when it grows', async () => {
+        const world = makeWorld();
+        // An own getter on <html> (vi.spyOn's restore of a prototype getter recursed in later tests).
+        let pageHeight = 2000;
+        Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, get: () => pageHeight });
+        const height = { mockReturnValue: (value) => (pageHeight = value) };
+        const level = await world.loadLevel(HomeLevel);
+        const count = () => level.eco.sources.filter((s) => s.kind === 'plant').length;
+        const short = count();
+        height.mockReturnValue(8000);
+        level.tick(1.1); // page checked every second
+        expect(count()).toBeGreaterThan(short);
+        const zs = level.eco.sources.filter((s) => s.kind === 'plant').map((s) => s.z);
+        expect(Math.max(...zs)).toBeGreaterThan((8000 - window.innerHeight) * 0.03 - 40);
+        height.mockReturnValue(2000);
+        level.tick(1.1);
+        expect(count()).toBe(short);
+        delete document.documentElement.scrollHeight;
+        world.dispose();
+    });
 });
 
 describe('Scroll', () => {

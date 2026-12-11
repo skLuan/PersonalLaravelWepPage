@@ -89,6 +89,7 @@ function createPlanktonEmitter({
 
     let next = 0;
     let owed = 0;
+    let birthRate = rate;
     let time = 0;
     let dark = null;
 
@@ -116,7 +117,7 @@ function createPlanktonEmitter({
             time += delta;
             material.uniforms.uTime.value = time;
             if (emitting && emitter) {
-                owed += rate * delta;
+                owed += birthRate * delta;
                 while (owed >= 1) {
                     owed -= 1;
                     spawn(emitter.x, emitter.y, emitter.z);
@@ -149,6 +150,13 @@ function createPlanktonEmitter({
                 owed.value -= 1;
                 spawn(x, y, z, radius);
             }
+        },
+        /** Change the `rate` of update()'s births (e.g. with how much plankton is left). */
+        setRate(perSecond) {
+            birthRate = perSecond;
+        },
+        get rate() {
+            return birthRate;
         },
         /** Mean particle life in seconds (to turn a stock into a birth rate). */
         meanLife: (life[0] + life[1]) / 2,

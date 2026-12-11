@@ -55,6 +55,8 @@ describe('LabLevel', () => {
         level.timeScale = 16;
         for (let i = 0; i < 400 && level.eco.alive.length; i++) level.tick(1 / 30);
         expect(level.eco.alive).toHaveLength(0);
+        expect(level.vehicles.some((v) => v._renderComponent.visible)).toBe(true); // the last ones still sinking
+        for (let i = 0; i < 6; i++) level.tick(1 / 30); // 16×: ~3.2 s, past the 2.6 s fall, before the 6 s hatch
         expect(level.vehicles.every((v) => !v._renderComponent.visible && !v.active)).toBe(true);
         world.dispose();
     });
@@ -106,6 +108,47 @@ describe('LabLevel', () => {
         level.eco.refreshSources();
         for (let i = 0; i < 300; i++) level.tick(1 / 30);
         expect(cloud.alive).toBe(0); // empty plants: their plankton fades out
+        world.dispose();
+    });
+
+    it('a starved squid sinks away (down, smaller), then is hidden', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        level.tick(1 / 30);
+        const [squid] = level.eco.alive;
+        const mesh = level.vehicles[squid.id]._renderComponent;
+        const y0 = mesh.matrix.elements[13];
+        squid.hunger = 0;
+        squid.starving = 999; // past the grace: starves on the next step
+        level.tick(1 / 30);
+        expect(squid.alive).toBe(false);
+        for (let i = 0; i < 30; i++) level.tick(1 / 30);
+        expect(mesh.visible).toBe(true);
+        expect(mesh.matrix.elements[13]).toBeLessThan(y0 - 1);
+        for (let i = 0; i < 90; i++) level.tick(1 / 30);
+        expect(mesh.visible).toBe(false);
+        world.dispose();
+    });
+
+    it('draws one glowing plant per plant source, dimmer when eaten, and ties the jelly plankton to the sim', async () => {
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        level.tick(1 / 30);
+        const plants = level.ecosystem.plants;
+        const sources = level.eco.sources.filter((s) => s.kind === 'plant');
+        expect(plants.mesh.count).toBe(sources.length);
+        sources[0].amount = 0;
+        level.tick(1 / 30);
+        expect(plants.mesh.geometry.getAttribute('aFull').array[0]).toBeLessThan(0.05);
+
+        const full = world.avatar.plankton.rate;
+        level.eco.avatar.amount = 0;
+        level.eco.config.sources.avatar.emit = 0;
+        level.eco.refreshSources();
+        level.tick(1 / 30);
+        expect(world.avatar.plankton.rate).toBeLessThan(full * 0.5);
+        world.unloadLevel();
+        expect(world.avatar.plankton.rate).toBe(full); // back to full without the sim
         world.dispose();
     });
 

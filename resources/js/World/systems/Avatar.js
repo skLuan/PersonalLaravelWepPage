@@ -26,6 +26,9 @@ const FOLLOW = {
     y: 1.5,
 };
 
+/** Plankton births per second with a full avatar source. */
+const PLANKTON_RATE = 32;
+
 class Avatar {
     /**
      * @param {object} options
@@ -43,7 +46,7 @@ class Avatar {
         this.heading = 0;
 
         this.jelly = createCombJelly({ scale: 1.5 });
-        this.plankton = createPlanktonEmitter();
+        this.plankton = createPlanktonEmitter({ rate: PLANKTON_RATE });
         this.root = new Group();
         this.root.name = "avatar";
         this.root.add(this.jelly.group, this.plankton.points);
@@ -59,6 +62,16 @@ class Avatar {
         this.jelly.setOpacity(this.opacity);
         this.plankton.setOpacity(this.opacity);
         if (!enabled) this.plankton.clear();
+    }
+
+    /**
+     * How full the simulation's avatar source is (0..1, from EcosystemDriver):
+     * the jelly gives off fewer particles when the school has eaten its
+     * plankton. Never below a quarter: the light never goes dark.
+     */
+    setPlanktonLevel(level) {
+        const full = Math.min(1, Math.max(0, level));
+        this.plankton.setRate(PLANKTON_RATE * (0.25 + 0.75 * full));
     }
 
     /** Jump to the pointer (level loaded, or the loop is idle). */

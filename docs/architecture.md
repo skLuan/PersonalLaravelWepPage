@@ -129,6 +129,7 @@ World/
 │   ├── lightShafts.js                 daylight bands under the school (one shared quad + shader), opacity-driven
 │   ├── combJelly.js                   the avatar's body: low-poly lathe + 8 rainbow comb rows + halo (3 shaders)
 │   ├── planktonEmitter.js             fixed pool of points born around the avatar, drifting and fading
+│   ├── glowPlant.js                   bioluminescent plants: one InstancedMesh of frond rosettes, glow/opening by fullness
 │   └── sourceMarkers.js               placeholder dots for food sources: one InstancedMesh per kind
 ├── ecosystem/                         the ecosystem's rules, no three.js (docs/ecosystem.md)
 │   ├── Ecosystem.js                   sources, hunger, school choice, foraging, predators, deaths, hatch; ECOSYSTEM_CONFIG
@@ -161,6 +162,9 @@ World/
 **Ecosystem on the pages (2026-12-09):** any level with `config.ecosystem` gets an `EcosystemDriver` (`systems/EcosystemDriver.js`), and `Level.tick` hands the squids to it instead of the orbit + `feed()` rules (those stay for levels without it: the portfolio). The driver steps the sim in ≤ 50 ms substeps, copies positions in and targets out, hides dead squids, and:
 - **Layout:** plants/predators are `{ fx, z }`; `fx` is a share of the view's half width, re-applied whenever the view width changes, so they fit a phone.
 - **Pellets:** each of the sub's pellets becomes a `pellet` source (a snack: a school squid below `hunger.seekBelow` darts off for one in view, eats it whole on contact, rejoins); eaten in the sim → `food.eat()` in the world.
+- **Plants along the page:** `plants` can be a pattern `{ from, every, fx: [...] }` (home, blog): one plant every `every` units down to the bottom of the page, re-checked every second (`scrollHeight` × `camera.scrollFactor`), so a long post gets more plants and a short page none it never shows. Drawn by `glowPlant.js` (one instance per plant; full = bright and open, eaten = dim and curled).
+- **Death:** a starved squid stops steering and sinks (down, smaller, 2.6 s) before it is hidden; a squid born again in that slot cancels the fall.
+- **Avatar plankton:** the driver tells `world.avatar.setPlanktonLevel()` how full the sim's avatar source is; the jelly's particle rate goes from 25 % (eaten) to 100 % (full). Back to full when the level unloads.
 - **Plankton clouds:** one fixed `planktonEmitter` pool per kind (plant cyan, predator red, drift pale); each source emits in proportion to the food it holds, so an empty plant's cloud fades out. In the lab they are the reference for the sliders; with "debug off" they are what visitors see.
 Home and blog use plants + pellets + star dust, no predators yet (E5). The lab adds predators and the debug layer: source dots, labels, the panel (bottom right, collapsed on phones; pointer/touch over it never reaches the jelly), "hold jelly" (`pointer.held`: input ignored, the jelly stays at its spot on screen), the event log (top left, under the site bar) and "debug off" (only a small "lab" button stays).
 

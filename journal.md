@@ -29,6 +29,27 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-11: E4, plants, page-long food, sinking squids
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: continue with E4.
+
+### Done
+- `components/glowPlant.js`: plants as one InstancedMesh of 7-frond rosettes (top-down camera), per-instance fullness → glow and opening, sway in the shader; additive in dark, alpha in light.
+- `EcosystemDriver`: plant pattern `{ from, every, fx }` filled to the page bottom and re-checked every second (home: from −14, blog: from −10, every 36); starved squids sink (2.6 s) then hide; the jelly's plankton rate follows the sim's avatar source (`Avatar.setPlanktonLevel`, emitter `setRate`).
+- `luane-eco-app` (:8091) had died with its old Docker network; recreated it on `luane_default`, same mounts.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new: sinking, plant instances + fullness, jelly plankton level, plants follow page length).
+- `npm run test:memory`: 8 passed, all deltas 0.
+- Browser `:8091`: home dark and light (rosettes readable in both, plankton around them), a plant still in view at the page bottom.
+
+### ❔ Not verified
+- The fall on a real page (only in tests; deaths are rare with the avatar's plankton).
+- Phones / GPU cost; whether Luan likes the plant shape and colours.
+- A vitest gotcha: `vi.spyOn(document.documentElement, 'scrollHeight', 'get')` + restore made a later test recurse forever; the test uses an own getter and deletes it.
+
+---
+
 ## 2026-12-09 (4): lab tools, plankton on plants, ecosystem on home and blog
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's list before E4: decoupler, panel right, plants on phones, log on top, plankton on plants, home/blog squids with the food, lab "debug off", lab saves nothing.

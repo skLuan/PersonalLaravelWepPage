@@ -17,14 +17,7 @@ class BlogLevel extends Level {
         ecosystem: {
             seed: 5,
             rules: {},
-            plants: [
-                { fx: -0.55, z: -10 },
-                { fx: 0.55, z: 26 },
-                { fx: -0.5, z: 62 },
-                { fx: 0.5, z: 98 },
-                { fx: -0.5, z: 134 },
-                { fx: 0.5, z: 170 },
-            ],
+            plants: { from: -10, every: 36, fx: [-0.55, 0.55] }, // one every 36 units to the page bottom
             predators: [],
             pellets: true,
         },
