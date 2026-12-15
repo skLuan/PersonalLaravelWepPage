@@ -96,7 +96,15 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "${{ secrets.HOSTINGER_SSH_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -H "$SSH_HOST" > /tmp/known_hosts.scan && [ -s /tmp/known_hosts.scan ]; then
+              cat /tmp/known_hosts.scan >> ~/.ssh/known_hosts
+              break
+            fi
+            echo "ssh-keyscan attempt $attempt failed (no host key from port $SSH_PORT)"
+            [ "$attempt" -lt 3 ] || { echo "Could not reach the SSH server: check SSH_HOST/SSH_PORT secrets, that SSH is enabled in hPanel, and that GitHub runner IPs are not blocked"; exit 1; }
+            sleep 10
+          done
           cat > ~/.ssh/config <<CFG
           Host hostinger
             HostName $SSH_HOST
