@@ -29,6 +29,91 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-11 (2): lab, Space holds the jelly, W A S D move it
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: hold jelly on the space bar; while held, W A S D move the avatar.
+
+### Done
+- `LabLevel`: Space toggles the hold (ignored in inputs/textareas/selects; preventDefault on keydown and keyup so the page doesn't scroll and a focused button doesn't click). Held: W A S D (diagonals normalised) move the target at 380 px/s, real time; keys cleared on release and on window blur.
+- `PointerTarget.moveScreenBy(dx, dy)`: moves the target even when held, clamped to the canvas.
+- Panel button shows the state ("release jelly (space) · WASD"); lab hint (en/es) mentions Space and W A S D.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new keyboard test: hold, move, stop, inputs keep Space, no move when released).
+- Browser `:8091/en/lab`: real Space press held it without scrolling; D for 1 s moved the target ~380 px and the jelly followed.
+
+### ❔ Not verified
+- Memory tests not rerun (only DOM listeners on the level's signal were added; the unit tests check removal of the lab DOM).
+
+---
+
+## 2026-12-11: E4, plants, page-long food, sinking squids
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: continue with E4.
+
+### Done
+- `components/glowPlant.js`: plants as one InstancedMesh of 7-frond rosettes (top-down camera), per-instance fullness → glow and opening, sway in the shader; additive in dark, alpha in light.
+- `EcosystemDriver`: plant pattern `{ from, every, fx }` filled to the page bottom and re-checked every second (home: from −14, blog: from −10, every 36); starved squids sink (2.6 s) then hide; the jelly's plankton rate follows the sim's avatar source (`Avatar.setPlanktonLevel`, emitter `setRate`).
+- `luane-eco-app` (:8091) had died with its old Docker network; recreated it on `luane_default`, same mounts.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new: sinking, plant instances + fullness, jelly plankton level, plants follow page length).
+- `npm run test:memory`: 8 passed, all deltas 0.
+- Browser `:8091`: home dark and light (rosettes readable in both, plankton around them), a plant still in view at the page bottom.
+
+### ❔ Not verified
+- The fall on a real page (only in tests; deaths are rare with the avatar's plankton).
+- Phones / GPU cost; whether Luan likes the plant shape and colours.
+- A vitest gotcha: `vi.spyOn(document.documentElement, 'scrollHeight', 'get')` + restore made a later test recurse forever; the test uses an own getter and deletes it.
+
+---
+
+## 2026-12-09 (4): lab tools, plankton on plants, ecosystem on home and blog
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan's list before E4: decoupler, panel right, plants on phones, log on top, plankton on plants, home/blog squids with the food, lab "debug off", lab saves nothing.
+
+### Done
+- `systems/EcosystemDriver.js`: the sim for any level with `config.ecosystem` (lab, home, blog). Moved the lab's stepping/sync code there.
+- Sub's pellets → `pellet` sources (`sources.pellet`, `snack: true`): school squids below `seekBelow` dart off for one, eat it whole, rejoin. First version let a squid leave half a pellet (it rejoined at `rejoinAt`, then Yuka overshoot); fixed with one-bite + "finish the snack".
+- Plankton clouds per source kind (`planktonEmitter` got `emitAt`, colours, size, speed options).
+- Plants/predators as `{ fx, z }`, laid out when the view width changes (first try laid them out before the camera had its height: all at x = 0; fixed).
+- Panel: bottom right, collapsible (collapsed under 640 px), input over it stops at the panel, "hold jelly" (`PointerTarget.held`), "debug off" + "lab" button, log as its own overlay under the site bar (found by `elementFromPoint`, the phone bar is a sticky div, not `nav`).
+- Lab hint text (en/es) says bottom right, hold jelly, nothing is saved.
+- Old orbit/feed/scatter tests now run on the portfolio / a level without the sim.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new: pellets in the sim, plant plankton pools, phone layout, decoupler/debug off, home/blog ecosystem on, portfolio off).
+- `npm run test:memory`: 8 passed, all deltas 0.
+- Browser `:8091`: lab desktop + 375×812 (sources inside the view, collapsed panel, log under the bar, debug off), home and blog (school around the jelly, plant clouds visible).
+
+### ❔ Not verified
+- How the economy feels on home/blog over a long read; plant positions vs. each page's real length.
+- The "getContext not implemented" lines in `npm test` come from the submarine halo texture under jsdom (pre-existing, harmless).
+
+---
+
+## 2026-12-09 (3): E3, the comb-jelly avatar
+
+**Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: continue with E3.
+
+### Done
+- `components/combJelly.js`: lathe body (8 sides, faceted via screen-space derivatives, fresnel rim, breathing), 8 comb-row ribbons with a travelling rainbow wave, radial halo. No textures, no lights.
+- `components/planktonEmitter.js`: 180-point pool, ~32 births/s, 3–6 s life, swirl + drag, updated in place.
+- `systems/Avatar.js` (World updatable): spring-follow of `pointer.target`, heading + roll, theme-aware blending, `snap()` on load / idle input.
+- `Level.focus`: the school orbits the jelly; lab feeds it to the sim and hides its own avatar dot (label moved under the jelly). Portfolio: `avatar: false`.
+- Memory-test finding: the hidden jelly was still drawn on the portfolio, slowing software-GL frames so the first sonar ping (1.2 s of sim time) landed after the baseline (+4 buffers = the ring, +2 programs). Not a leak. Fix: hidden avatar / night shafts are `visible = false`, and `World.loadLevel()` draws them once anyway (warm-up) so no GPU object appears later.
+
+### ✅ Works (verified)
+- `npm test`: 11 files passed (new `avatar.test.js`: spring follow + heading, pooled plankton, focus, portfolio opt-out, blending by theme, dispose).
+- `npm run test:memory`: **8 passed**, every delta 0 GL objects / 0 listeners.
+- Browser (`:8091`): jelly + rainbow combs + halo + plankton trail on home (dark and light) and in the lab; squids gather around it.
+
+### ❔ Not verified
+- Phones / real GPU cost of the jelly + 180 points.
+- Whether Luan likes the size (1.5× a squid), colours and the light-theme look (greyer body).
+
+---
+
 ## 2026-12-09 (2): Lab in production, a locale on every URL
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: show the lab in production; `/lab` gave 404; always add the locale, browser language by default until the user changes it.

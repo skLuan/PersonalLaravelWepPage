@@ -4,6 +4,7 @@ import { PathCreator } from "../components/PathCreator.js";
 import { createSquid } from "../components/squid.js";
 import { disposeTexture, loadSquidModel } from "../components/squidModel.js";
 import { addSwimToMaterial } from "../components/squidSwim.js";
+import { EcosystemDriver } from "../systems/EcosystemDriver.js";
 
 /**
  * A level is what one page shows inside the shared World: its own objects,
@@ -23,6 +24,8 @@ class Level {
         pathColor: "#ffffff",
         /** Follow the page's day/night (systems/Daylight.js): shafts by day, glowing squids by night. */
         dayNight: true,
+        /** Show the visitor's comb jelly (systems/Avatar.js); the school gathers around it. */
+        avatar: true,
         /** @type {{x: number, y: number, z: number}[]} */
         waypoints: [],
         /** Optional waypoints for viewports up to `narrowMaxWidth` px wide. */
@@ -80,6 +83,15 @@ class Level {
          * times faster, and eats it within `eatRadius`. `null` ignores food.
          */
         food: { attractRadius: 70, speedBoost: 2.5, eatRadius: 2.5 },
+        /**
+         * The ecosystem (systems/EcosystemDriver.js) or null. When set, the sim
+         * steers the squids (avatar plankton, plants, star dust, the sub's
+         * pellets) instead of the orbit + `food` rules above:
+         * `{ seed, rules, plants, predators, nest, pellets }`, where plants and
+         * predators are `{ fx, z }` (`fx` = fraction of the view's half width,
+         * so they fit phones) and `rules` overrides ECOSYSTEM_CONFIG.
+         */
+        ecosystem: null,
         /** Past this scroll position (px) the school scatters; above it, it regroups. */
         scatterScrollY: 500,
         camera: { height: 120, scrollFactor: 0.03 },
@@ -97,6 +109,8 @@ class Level {
         this.path = null;
         /** Tentacle uniforms (squidSwim.js), or null for cones / rigid models. */
         this.swim = null;
+        /** @type {EcosystemDriver | null} */
+        this.ecosystem = null;
     }
 
     async load() {
@@ -130,6 +144,16 @@ class Level {
 
         this.world.submarine?.setWaypoints(this.path.waypoints);
         this.world.scene.add(this.root);
+
+        if (this.config.ecosystem) {
+            this.ecosystem = new EcosystemDriver(this, this.config.ecosystem);
+            this.disposables.push(this.ecosystem);
+        }
+    }
+
+    /** The running simulation (null without `config.ecosystem`). */
+    get eco() {
+        return this.ecosystem?.eco ?? null;
     }
 
     /**
@@ -172,11 +196,22 @@ class Level {
         return narrowWaypoints && width <= narrowMaxWidth ? narrowWaypoints : waypoints;
     }
 
+    /** Where the school gathers: the comb jelly when the level shows it, else the raw pointer. */
+    get focus() {
+        if (this.config.avatar !== false && this.world.avatar) return this.world.avatar.position;
+        return this.world.pointer?.target ?? null;
+    }
+
     tick(delta) {
+        if (this.ecosystem) {
+            this.ecosystem.tick(delta);
+            this.updateSwim(delta);
+            return;
+        }
         this.feed(this.world.food);
-        const pointer = this.world.pointer?.target;
-        if (pointer) {
-            for (const vehicle of this.vehicles) vehicle.stateController.aim(pointer, delta);
+        const focus = this.focus;
+        if (focus) {
+            for (const vehicle of this.vehicles) vehicle.stateController.aim(focus, delta);
         }
         this.entityManager.update(delta);
         this.updateSwim(delta);
@@ -239,6 +274,7 @@ class Level {
     }
 
     onScroll(scrollY) {
+        if (this.ecosystem) return; // the sim decides
         const state = scrollY > this.config.scatterScrollY ? "wander" : "orbit";
         for (const vehicle of this.vehicles) {
             vehicle.stateController.setState(state);
@@ -246,6 +282,7 @@ class Level {
     }
 
     onResize(width) {
+        this.ecosystem?.layout();
         const next = this.waypointsFor(width);
         if (next === this.currentWaypointsSource) return;
         this.currentWaypointsSource = next;
@@ -260,6 +297,7 @@ class Level {
         this.entityManager.clear();
         this.vehicles = [];
         this.swim = null;
+        this.ecosystem = null;
         this.root.clear();
     }
 }

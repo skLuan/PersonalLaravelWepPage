@@ -61,5 +61,5 @@ return [
     'error' => 'Error',
     'success' => 'Éxito',
     'lab.title' => 'Laboratorio del ecosistema',
-    'lab.hint' => 'Mueve el puntero: eres la luz. Haz scroll para llevar el cardumen por la página. El panel de abajo a la izquierda cambia las reglas en vivo.',
+    'lab.hint' => 'Mueve el puntero: eres la luz. Haz scroll para llevar el cardumen por la página. El panel de abajo a la derecha cambia las reglas en vivo; la barra espaciadora deja quieta la luz mientras ajustas (y W A S D la mueven). No se guarda nada.',
 ];

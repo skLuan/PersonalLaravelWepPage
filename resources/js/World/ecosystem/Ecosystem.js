@@ -100,6 +100,12 @@ const ECOSYSTEM_CONFIG = {
         plant: { capacity: 4, regen: 0.04, reach: 5 },
         /** Predator lights: a little plankton, and a chance to catch whoever comes. */
         predator: { capacity: 0.5, regen: 0.02, reach: 3, catchChance: 0.5 },
+        /**
+         * The submarine's pellets (World's FoodDropper), bridged in by the
+         * level. A `snack`: a school squid below `hunger.seekBelow` may dart
+         * off alone for one nearby, then rejoin.
+         */
+        pellet: { capacity: 0.35, reach: 2.5, snack: true },
         /** Drifting plankton ("star dust") that appears outside the view. */
         drift: { capacity: 0.4, reach: 3, max: 12, spawnEvery: 4, life: 40, speed: 0.6, band: 20 },
     },
@@ -174,6 +180,8 @@ class Ecosystem {
             speed: 1,
             /** Off screen and swimming back to the avatar. */
             returning: false,
+            /** Darting off for a pellet (a snack), not foraging out of hunger. */
+            snacking: false,
         }));
         for (let i = 0; i < Math.min(start, slots); i++) this.#revive(this.squids[i], avatar, 6);
     }
@@ -219,6 +227,7 @@ class Ecosystem {
             reach: base.reach,
             catchChance: base.catchChance ?? 0,
             fillsTo: base.fillsTo ?? 1,
+            snack: base.snack ?? false,
             vx: 0,
             vz: 0,
             life: Infinity,
@@ -416,10 +425,16 @@ class Ecosystem {
         const { hungryAt, rejoinAt } = this.config.hunger;
         const { lostDistance, rejoinDistance, wanderEvery } = this.config.forage;
         const fromAvatar = distance(squid, this.avatar);
+        if (squid.state !== "forage") squid.snacking = false;
 
         if (squid.state === "school") {
             squid.source = this.schoolSource;
-            if (squid.hunger < hungryAt && !squid.eating) {
+            const snack = !squid.eating && squid.hunger < this.config.hunger.seekBelow ? this.#nearestSnack(squid) : null;
+            if (snack) {
+                squid.state = "forage";
+                squid.source = snack;
+                squid.snacking = true;
+            } else if (squid.hunger < hungryAt && !squid.eating) {
                 // Starving and getting nothing here: go for the nearest food, unless the
                 // school is already heading to a meal that is closer.
                 const own = this.#nearestFood(squid);
@@ -430,9 +445,16 @@ class Ecosystem {
                 }
             }
         } else if (squid.state === "forage") {
-            if (!squid.source || !this.sources.includes(squid.source) || squid.source.amount <= 0.02) {
-                squid.source = this.#nearestFood(squid);
+            const gone = !squid.source || !this.sources.includes(squid.source) || squid.source.amount <= 0.02;
+            if (squid.snacking && (gone || squid.hunger >= 0.98)) {
+                // A snack run ends with the snack (eaten up): back to the school, never on to a lure.
+                squid.state = "school";
+                squid.snacking = false;
+                squid.source = this.schoolSource;
+                return;
             }
+            if (squid.snacking) return; // finish the pellet first
+            if (gone) squid.source = this.#nearestFood(squid);
             if (squid.hunger >= rejoinAt || (!squid.source && fromAvatar <= rejoinDistance)) {
                 squid.state = "school";
             } else if (!squid.source || fromAvatar > lostDistance) {
@@ -486,12 +508,34 @@ class Ecosystem {
         return best;
     }
 
+    /** The nearest snack source (a pellet) in reach of a school squid, inside the view. */
+    #nearestSnack(squid) {
+        let best = null;
+        let bestDistance = this.config.forage.radius;
+        for (const source of this.sources) {
+            if (!source.snack || source.amount < 0.05 || !this.#inView(source)) continue;
+            const d = distance(squid, source);
+            if (d < bestDistance) {
+                best = source;
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+
     #eat(dt) {
         const { eatRate } = this.config.hunger;
         for (const squid of this.squids) {
             squid.eating = false;
             const source = squid.alive ? squid.source : null;
             if (!source || distance(squid, source) > source.reach) continue;
+            if (source.snack) {
+                // A snack (pellet) is one bite: whoever touches it eats it whole.
+                squid.hunger = Math.min(1, squid.hunger + source.amount);
+                source.amount = 0;
+                squid.eating = true;
+                continue;
+            }
             const bite = Math.min(eatRate * dt, source.amount, source.fillsTo - squid.hunger);
             if (bite <= 0) continue;
             source.amount -= bite;
@@ -596,6 +640,7 @@ class Ecosystem {
         squid.rolledOn = null;
         squid.cause = null;
         squid.returning = false;
+        squid.snacking = false;
         squid.target.x = squid.x;
         squid.target.z = squid.z;
     }

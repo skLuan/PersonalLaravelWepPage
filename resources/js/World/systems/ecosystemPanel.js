@@ -3,6 +3,11 @@
  * one hunger bar per squid, sliders bound to the ecosystem config, time
  * scale, seed and restart. Built once; `update()` only rewrites text and bar
  * widths, and the level calls it a few times per second, not every frame.
+ *
+ * Bottom right, collapsible (collapsed on phones). Pointer and touch input
+ * over it never reaches the comb jelly, and "hold jelly" freezes the jelly
+ * on screen (the decoupler). The event log is its own overlay at the top
+ * left. "debug off" hides everything but a small "lab" button to bring it back.
  */
 
 /** Sliders: [label, config path, min, max, step, to slider, from slider]. */
@@ -39,19 +44,22 @@ const STATE_COLORS = { school: "#35e0c2", forage: "#ffc030", lost: "#a78bfa", de
  * @param {(scale: number) => void} options.onTimeScale
  * @param {(seed: number) => void} options.onRestart
  * @param {(count: number) => void} options.onMaxAlive
+ * @param {(held: boolean) => void} [options.onHold]
+ * @param {(on: boolean) => void} [options.onDebug]
  * @param {Document} [options.doc]
  */
-function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAlive, doc = document }) {
+function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAlive, onHold = () => {}, onDebug = () => {}, doc = document }) {
     const root = doc.createElement("aside");
     root.className = "ecosystem-panel";
     root.setAttribute("aria-label", "Ecosystem lab");
     Object.assign(root.style, {
         position: "fixed",
-        left: "12px",
+        right: "12px",
         bottom: "12px",
         zIndex: "60",
-        width: "300px",
-        maxHeight: "calc(100dvh - 24px)",
+        width: "min(300px, calc(100vw - 24px))",
+        boxSizing: "border-box",
+        maxHeight: "min(70dvh, calc(100dvh - 140px))",
         overflow: "auto",
         padding: "10px 12px",
         borderRadius: "8px",
@@ -71,6 +79,12 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
                 <button type="button" data-speed="4">4×</button>
                 <button type="button" data-speed="16">16×</button>
             </span>
+            <button type="button" data-collapse aria-expanded="true" title="collapse">–</button>
+        </div>
+        <div data-body>
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <button type="button" data-hold aria-pressed="false" title="Space; then W A S D move the jelly">hold jelly (space)</button>
+            <button type="button" data-debug-off>debug off</button>
         </div>
         <div style="margin-top:6px;display:flex;gap:6px;align-items:center">
             seed <input data-seed type="number" value="${eco.seed}" style="width:70px;background:#111;color:inherit;border:1px solid #333;padding:1px 4px">
@@ -81,13 +95,80 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
         <div data-squids></div>
         <details style="margin-top:8px"><summary>rules</summary><div data-sliders></div>
             <button type="button" data-copy style="margin-top:6px">copy rules</button></details>
-        <pre data-log style="margin:8px 0 0;white-space:pre-wrap;font:inherit;color:#9aa"></pre>`;
-    for (const button of root.querySelectorAll("button")) {
-        Object.assign(button.style, { background: "#1b2333", color: "inherit", border: "1px solid #333", borderRadius: "4px", padding: "0 6px", cursor: "pointer" });
+        <div style="margin-top:8px;color:#778">demo: nothing is saved; a reload resets the rules</div>
+        </div>`;
+
+    // The event log: its own overlay, top left under the site's navbar.
+    const log = doc.createElement("pre");
+    log.className = "ecosystem-log";
+    Object.assign(log.style, {
+        position: "fixed",
+        left: "12px",
+        top: "120px",
+        zIndex: "59",
+        margin: "0",
+        padding: "6px 10px",
+        minWidth: "140px",
+        borderRadius: "8px",
+        background: "rgba(6,10,19,0.72)",
+        color: "#9aa",
+        font: "12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace",
+        whiteSpace: "pre-wrap",
+        pointerEvents: "none",
+    });
+    log.hidden = true; // until the first line
+
+    // Shown while debug is off: brings the panel back.
+    const reopen = doc.createElement("button");
+    reopen.type = "button";
+    reopen.className = "ecosystem-reopen";
+    reopen.textContent = "lab";
+    reopen.title = "debug on";
+    Object.assign(reopen.style, { position: "fixed", right: "12px", bottom: "12px", zIndex: "60", font: "12px ui-monospace, monospace", opacity: "0.7" });
+    reopen.hidden = true;
+
+    for (const button of [...root.querySelectorAll("button"), reopen]) {
+        Object.assign(button.style, { background: "#1b2333", color: "#d9d9d9", border: "1px solid #333", borderRadius: "4px", padding: "0 6px", cursor: "pointer" });
     }
 
+    // The decoupler, part 1: input over the panel never moves the jelly.
+    for (const type of ["pointermove", "touchstart", "touchmove"]) {
+        root.addEventListener(type, (event) => event.stopPropagation(), { passive: true, signal });
+    }
+    const body = root.querySelector("[data-body]");
+    const collapse = root.querySelector("[data-collapse]");
+    const setCollapsed = (collapsed) => {
+        body.hidden = collapsed;
+        collapse.textContent = collapsed ? "+" : "–";
+        collapse.setAttribute("aria-expanded", String(!collapsed));
+    };
+    setCollapsed((doc.defaultView?.innerWidth ?? 1024) < 640);
+    collapse.addEventListener("click", () => setCollapsed(!body.hidden), { signal });
+
+    // Part 2: "hold jelly" (or Space, handled by the level) freezes it on screen; W A S D then move it.
+    const hold = root.querySelector("[data-hold]");
+    const showHeld = (held) => {
+        hold.setAttribute("aria-pressed", String(held));
+        hold.textContent = held ? "release jelly (space) · WASD" : "hold jelly (space)";
+        hold.style.background = held ? "#5a3d00" : "#1b2333";
+    };
+    hold.addEventListener("click", () => onHold(hold.getAttribute("aria-pressed") !== "true"), { signal });
+    root.querySelector("[data-debug-off]").addEventListener("click", () => onDebug(false), { signal });
+    reopen.addEventListener("click", () => onDebug(true), { signal });
+
+    /** Bottom of the site's fixed/sticky top bar (desktop header or phone bar), 0 if none. */
+    const navBottom = () => {
+        const view = doc.defaultView;
+        let element = doc.elementFromPoint?.((view?.innerWidth ?? 0) / 2, 2);
+        while (element && element !== doc.body) {
+            const position = view.getComputedStyle(element).position;
+            if (position === "fixed" || position === "sticky") return Math.max(0, element.getBoundingClientRect().bottom);
+            element = element.parentElement;
+        }
+        return 0;
+    };
+
     const stats = root.querySelector("[data-stats]");
-    const log = root.querySelector("[data-log]");
     const squidsBox = root.querySelector("[data-squids]");
     const rows = eco.squids.map(() => {
         const row = doc.createElement("div");
@@ -160,8 +241,23 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
         { signal }
     );
 
+    let debug = true;
+
     return {
         element: root,
+        /** The event log overlay (the level appends it next to the panel). */
+        logElement: log,
+        /** The small button that turns debug back on. */
+        reopen,
+        /** Reflect the hold state on the button (the level owns the state). */
+        setHeld: showHeld,
+        /** Show or hide the panel and log (debug off leaves only `reopen`). */
+        setDebug(on) {
+            debug = on;
+            root.hidden = !on;
+            reopen.hidden = on;
+            log.hidden = !on || lines.length === 0;
+        },
         /** Rewrite the readouts (call a few times per second). */
         update(timeScale) {
             const current = getEco();
@@ -180,6 +276,8 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
                 row.bar.style.background = squid.hunger < current.config.hunger.hungryAt ? "#ff2a3d" : "#35e0c2";
             });
             log.textContent = lines.join("\n");
+            log.hidden = !debug || lines.length === 0;
+            if (!log.hidden) log.style.top = `${navBottom() + 8}px`;
         },
         /** Add a line to the event log (newest first, last 6). */
         log(text) {
@@ -194,6 +292,8 @@ function createEcosystemPanel({ getEco, signal, onTimeScale, onRestart, onMaxAli
         rulesJson,
         dispose() {
             root.remove();
+            log.remove();
+            reopen.remove();
         },
     };
 }
