@@ -35,14 +35,25 @@ class World {
      *   glTF loader for level models; injectable for tests (default: GLTFLoader)
      * @param {Partial<typeof import('./systems/FoodDropper.js').FOOD_CONFIG>} [options.food]
      *   submarine food, e.g. `{ interval: 5 }` (seconds between drops; default 3)
+     * @param {ReturnType<typeof import('../fosa/progress.js').createProgress> | null} [options.progress]
+     *   the visitor's progress (3dMain.js passes the page's); levels with
+     *   `ecosystem.persist` keep their school in it. null: nothing is kept.
      */
     constructor(
         container,
-        { debug = false, maxPixelRatio = 1.5, createRenderer: makeRenderer = createRenderer, loadModel, food = {} } = {}
+        {
+            debug = false,
+            maxPixelRatio = 1.5,
+            createRenderer: makeRenderer = createRenderer,
+            loadModel,
+            food = {},
+            progress = null,
+        } = {}
     ) {
         this.container = container;
         this.loadModel = loadModel;
         this.debug = debug;
+        this.progress = progress;
         this.level = null;
         this.running = false;
         this.disposed = false;
@@ -139,8 +150,9 @@ class World {
         this.pointer.park();
         this.avatar.snap();
         // Warm-up: draw the world's optional parts once even where they are hidden
-        // (avatar off, night), so their GPU objects exist from the first frame.
-        const optional = [this.avatar.root, this.daylight.root];
+        // (avatar off, night, the end-of-cycle star and eggs), so their GPU
+        // objects exist from the first frame.
+        const optional = [this.avatar.root, this.daylight.root, ...(level.ecosystem?.warmUp ?? [])];
         const shown = optional.map((object) => object.visible);
         optional.forEach((object) => (object.visible = true));
         this.loop.render();

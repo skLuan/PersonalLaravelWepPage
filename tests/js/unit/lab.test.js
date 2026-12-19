@@ -56,7 +56,7 @@ describe('LabLevel', () => {
         for (let i = 0; i < 400 && level.eco.alive.length; i++) level.tick(1 / 30);
         expect(level.eco.alive).toHaveLength(0);
         expect(level.vehicles.some((v) => v._renderComponent.visible)).toBe(true); // the last ones still sinking
-        for (let i = 0; i < 6; i++) level.tick(1 / 30); // 16×: ~3.2 s, past the 2.6 s fall, before the 6 s hatch
+        for (let i = 0; i < 6; i++) level.tick(1 / 30); // 16×: ~3.2 s, past the 2.6 s fall, before the 8 s hatch
         expect(level.vehicles.every((v) => !v._renderComponent.visible && !v.active)).toBe(true);
         world.dispose();
     });

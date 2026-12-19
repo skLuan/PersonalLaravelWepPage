@@ -85,11 +85,14 @@ class Level {
         food: { attractRadius: 70, speedBoost: 2.5, eatRadius: 2.5 },
         /**
          * The ecosystem (systems/EcosystemDriver.js) or null. When set, the sim
-         * steers the squids (avatar plankton, plants, star dust, the sub's
-         * pellets) instead of the orbit + `food` rules above:
-         * `{ seed, rules, plants, predators, nest, pellets }`, where plants and
-         * predators are `{ fx, z }` (`fx` = fraction of the view's half width,
-         * so they fit phones) and `rules` overrides ECOSYSTEM_CONFIG.
+         * steers the squids (avatar plankton, plants, lures, star dust, the
+         * sub's pellets) instead of the orbit + `food` rules above:
+         * `{ seed, rules, plants, predators, nest, pellets, persist, cycle }`,
+         * where plants and predators are lists of `{ fx, z }` (`fx` = fraction
+         * of the view's half width, so they fit phones) or patterns
+         * `{ from, every, fx: [...] }` down the page, `rules` overrides
+         * ECOSYSTEM_CONFIG, `persist` keeps the school in the visitor's
+         * progress and `cycle` plays the end of a cycle (systems/Hatchery.js).
          */
         ecosystem: null,
         /** Past this scroll position (px) the school scatters; above it, it regroups. */

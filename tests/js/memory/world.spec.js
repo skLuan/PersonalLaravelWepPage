@@ -48,6 +48,31 @@ for (const level of ['portfolio', 'blog', 'home', 'lab']) {
     });
 }
 
+test('an end of cycle (dim, star, dive, eggs, hatch, rise) creates no GPU objects', async ({ page }) => {
+    const { cdp, errors } = await open(page, 'home');
+    const before = await measure(page, cdp);
+
+    // Starve the school: the sim ends the cycle, systems/Hatchery.js plays it out (~8 s + 2.8 s).
+    await page.evaluate(() => {
+        for (const squid of window.__3d.world.level.eco.alive) {
+            squid.hunger = 0;
+            squid.starving = 999;
+        }
+    });
+    await page.waitForFunction(() => window.__3d.world.level.ecosystem.hatchery.phase === 'rising', null, { timeout: 20_000 });
+    await page.waitForFunction(() => !window.__3d.world.level.ecosystem.hatchery.active, null, { timeout: 20_000 });
+    expect(await page.evaluate(() => window.__3d.world.level.eco.generation)).toBe(2);
+
+    const after = await measure(page, cdp);
+    const delta = diff(before, after);
+    console.log('cycle', JSON.stringify(delta));
+
+    expect(delta.gl).toEqual({ buffers: 0, textures: 0, programs: 0, framebuffers: 0, contexts: 0 });
+    expect(delta.listeners).toEqual({ window: 0, document: 0 });
+    expect(delta.heapMB).toBeLessThan(HEAP_MB.steady);
+    expect(errors).toEqual([]);
+});
+
 test('switching levels 20 times frees each level', async ({ page }) => {
     const { cdp, errors } = await open(page, 'portfolio');
     const before = await measure(page, cdp);

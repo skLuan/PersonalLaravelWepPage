@@ -40,6 +40,9 @@ class Avatar {
         this.daylight = daylight;
         this.enabled = true;
         this.opacity = 1;
+        /** 0..1: how much its light is dimmed (the end of a cycle, systems/Hatchery.js). */
+        this.dim = 0;
+        this.planktonRate = PLANKTON_RATE;
         this.time = 0;
         this.position = new Vector3(pointer.target.x, 0, pointer.target.z);
         this.velocity = new Vector3();
@@ -59,9 +62,17 @@ class Avatar {
         this.enabled = enabled;
         this.root.visible = enabled;
         this.opacity = enabled ? 1 : 0;
-        this.jelly.setOpacity(this.opacity);
-        this.plankton.setOpacity(this.opacity);
+        this.setDim(0);
         if (!enabled) this.plankton.clear();
+    }
+
+    /** Dim the light (0 = full, 1 = out): when the last squid of a cycle is gone. */
+    setDim(dim) {
+        this.dim = Math.min(1, Math.max(0, dim));
+        const shown = this.opacity * (1 - this.dim);
+        this.jelly.setOpacity(shown);
+        this.plankton.setOpacity(shown);
+        this.plankton.setRate(this.planktonRate * (1 - this.dim));
     }
 
     /**
@@ -71,7 +82,8 @@ class Avatar {
      */
     setPlanktonLevel(level) {
         const full = Math.min(1, Math.max(0, level));
-        this.plankton.setRate(PLANKTON_RATE * (0.25 + 0.75 * full));
+        this.planktonRate = PLANKTON_RATE * (0.25 + 0.75 * full);
+        this.plankton.setRate(this.planktonRate * (1 - this.dim));
     }
 
     /** Jump to the pointer (level loaded, or the loop is idle). */

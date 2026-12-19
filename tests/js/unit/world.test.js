@@ -341,13 +341,14 @@ describe('Day and night', () => {
 });
 
 describe('Ecosystem on home and blog', () => {
-    it('home and blog run the sim with plants and pellets; the portfolio does not', async () => {
+    it('home and blog run the sim with plants, lures and pellets; the portfolio does not', async () => {
         const world = makeWorld();
         for (const Level of [HomeLevel, BlogLevel]) {
             const level = await world.loadLevel(Level);
             expect(level.eco).not.toBeNull();
             expect(level.eco.sources.filter((s) => s.kind === 'plant').length).toBeGreaterThan(0);
-            expect(level.eco.sources.some((s) => s.kind === 'predator')).toBe(false);
+            expect(level.eco.sources.some((s) => s.kind === 'predator')).toBe(true);
+            expect(level.ecosystem.progress).toBeNull(); // no progress given to the World: nothing kept
             const pellet = world.food.drop();
             level.tick(1 / 30);
             expect(level.eco.sources.some((s) => s.kind === 'pellet')).toBe(true);

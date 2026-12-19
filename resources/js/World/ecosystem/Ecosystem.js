@@ -19,8 +19,12 @@ const ECOSYSTEM_CONFIG = {
         /** A new squid is born when every squid is above this hunger for `breedAfter` s. */
         breedAbove: 0.75,
         breedAfter: 20,
-        /** Seconds from the last death to the hatch (end of a cycle). */
-        hatchDelay: 6,
+        /**
+         * Seconds from the last death to the hatch (end of a cycle). Long enough
+         * for the sequence on the pages (systems/Hatchery.js): the jelly dims,
+         * the star below shows, the camera sinks to the nest, the eggs hatch.
+         */
+        hatchDelay: 8,
     },
     hunger: {
         /** Hunger lost per second (1 / seconds from full to empty). */
@@ -140,13 +144,16 @@ class Ecosystem {
      * @param {number} [options.seed]
      * @param {object} [options.config] partial overrides of ECOSYSTEM_CONFIG
      * @param {{x: number, z: number}} [options.avatar] starting avatar position
+     * @param {number} [options.alive] squids alive at the start (default population.start;
+     *   the pages pass the school the visitor left on the last page)
+     * @param {number} [options.generation] the cycle this school belongs to
      */
-    constructor({ seed = 1, config = {}, avatar = { x: 0, z: 0 } } = {}) {
+    constructor({ seed = 1, config = {}, avatar = { x: 0, z: 0 }, alive = null, generation = 1 } = {}) {
         this.seed = seed;
         this.random = createRandom(seed);
         this.config = mergeConfig(ECOSYSTEM_CONFIG, config);
         this.time = 0;
-        this.generation = 1;
+        this.generation = Math.max(1, Math.floor(generation) || 1);
         this.deaths = { starved: 0, caught: 0 };
         this.view = null;
         this.nest = null;
@@ -161,6 +168,7 @@ class Ecosystem {
         this.avatar.amount = this.avatar.capacity;
 
         const { slots, start } = this.config.population;
+        const startAlive = alive === null || alive === undefined ? start : Math.max(0, Math.floor(alive) || 0);
         this.squids = Array.from({ length: slots }, (_, index) => ({
             id: index,
             alive: false,
@@ -183,7 +191,7 @@ class Ecosystem {
             /** Darting off for a pellet (a snack), not foraging out of hunger. */
             snacking: false,
         }));
-        for (let i = 0; i < Math.min(start, slots); i++) this.#revive(this.squids[i], avatar, 6);
+        for (let i = 0; i < Math.min(startAlive, slots); i++) this.#revive(this.squids[i], avatar, 6);
     }
 
     // ── Inputs ────────────────────────────────────────────────────────────
@@ -232,6 +240,8 @@ class Ecosystem {
             vz: 0,
             life: Infinity,
             strikes: 0,
+            /** Sim time of a lure's last catch (for its flash). */
+            lastStrike: -Infinity,
             ...overrides,
             /** Keys set for this source only; refreshSources() leaves them alone. */
             own: Object.keys(overrides),
@@ -284,6 +294,13 @@ class Ecosystem {
             school: this.schoolSource?.kind ?? null,
             states: alive.reduce((counts, squid) => ({ ...counts, [squid.state]: (counts[squid.state] ?? 0) + 1 }), {}),
         };
+    }
+
+    /** 0 → 1 while the eggs wait to hatch after the last death; null during a cycle. */
+    get hatchProgress() {
+        if (this.hatchTimer === null) return null;
+        const delay = this.config.population.hatchDelay;
+        return delay > 0 ? Math.min(1, Math.max(0, 1 - this.hatchTimer / delay)) : 1;
     }
 
     // ── The step ──────────────────────────────────────────────────────────
@@ -484,6 +501,7 @@ class Ecosystem {
                 squid.rolledOn = source.id;
                 if (this.random() < source.catchChance) {
                     source.strikes++;
+                    source.lastStrike = this.time;
                     this.#kill(squid, "caught", events, source);
                 }
             }

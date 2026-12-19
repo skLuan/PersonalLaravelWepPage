@@ -2,16 +2,25 @@ import { MathUtils, Matrix4 } from "three";
 import { Ecosystem } from "../ecosystem/Ecosystem.js";
 import { createPlanktonEmitter } from "../components/planktonEmitter.js";
 import { createGlowPlants } from "../components/glowPlant.js";
+import { createPredatorLures } from "../components/predatorLures.js";
+import { Hatchery } from "./Hatchery.js";
+import { SCHOOL, STATS_EVENT, daysAway, maxSquids } from "../../fosa/progress.js";
 
 /** Longest simulated step; bigger deltas (time scale) are split into substeps. */
 const MAX_STEP = 1 / 20;
 const MAX_SUBSTEPS = 24;
 /** A starved squid sinks into the dark this long (s), this far (units). */
 const SINK = { duration: 2.6, depth: 14 };
-/** Seconds between checks of the page length (plants along the page). */
+/** A caught squid is pulled into the lure this fast (s). */
+const SNAP = { duration: 0.4 };
+/** Seconds between checks of the page length (plants and lures along the page). */
 const PAGE_CHECK_EVERY = 1;
+/** Seconds between "fosa:stats" events for the HUD. */
+const STATS_EVERY = 0.5;
 /** Plankton particles shown per unit of food a source holds. */
 const PARTICLES_PER_FOOD = 20;
+/** Most plants / lures a pattern lays down a page (= the instanced meshes' capacity). */
+const PATTERN_MAX = 32;
 
 /** The look of each source kind's plankton cloud. */
 const CLOUDS = {
@@ -28,13 +37,21 @@ const CLOUDS = {
  *
  * Also bridges the submarine's pellets in as `pellet` sources, keeps plant and
  * predator positions inside the view's width (`fx` = fraction of the half
- * width, so they fit on phones), draws the plants (glowPlant.js) and the
- * plankton each source holds, lets starved squids sink away, and tells the
- * comb jelly how much of its plankton is left.
+ * width, so they fit on phones), draws the plants (glowPlant.js), the lures
+ * (predatorLures.js) and the plankton each source holds, lets starved squids
+ * sink away and caught ones vanish into the lure, plays the end of a cycle
+ * (Hatchery.js), and tells the comb jelly how much of its plankton is left.
  *
- * `plants` is a list of `{ fx, z }` or a pattern `{ from, every, fx: [...] }`:
- * one plant every `every` units from `from` to the end of the page (re-checked
- * every second, so plants follow the page's real length).
+ * `plants` and `predators` are lists of `{ fx, z }` or patterns
+ * `{ from, every, fx: [...] }`: one source every `every` units from `from` to
+ * the end of the page (re-checked every second, so they follow the page's
+ * real length). A predator pattern may add `absence: { perDays, maxExtra }`:
+ * every `perDays` days the visitor was away (resources/js/fosa/progress.js)
+ * packs the lures closer, up to `maxExtra` times as many.
+ *
+ * `persist` (home, blog) keeps the school between pages and visits: it starts
+ * with the squids and the generation the visitor left, may grow to 5 + one per
+ * post read (10 at most), and saves both as they change. The lab doesn't.
  *
  * Used by the lab (with its debug UI) and by home and blog (config.ecosystem).
  */
@@ -45,38 +62,73 @@ class EcosystemDriver {
      * @param {number} [options.seed]
      * @param {object} [options.rules] overrides of ECOSYSTEM_CONFIG
      * @param {{ fx?: number, x?: number, z: number }[] | { from: number, every: number, fx: number[] }} [options.plants]
-     * @param {{ fx?: number, x?: number, z: number }[]} [options.predators]
+     * @param {{ fx?: number, x?: number, z: number }[] | { from: number, every: number, fx: number[], absence?: { perDays: number, maxExtra: number } }} [options.predators]
      * @param {{ x: number, z: number } | null} [options.nest]
      * @param {boolean} [options.pellets] bridge the sub's pellets in
+     * @param {boolean} [options.persist] keep the school and generation in the visitor's progress
+     * @param {boolean} [options.cycle] play the end of a cycle (star, nest, hatch)
      */
-    constructor(level, { seed = 1, rules = {}, plants = [], predators = [], nest = null, pellets = true } = {}) {
+    constructor(
+        level,
+        { seed = 1, rules = {}, plants = [], predators = [], nest = null, pellets = true, persist = false, cycle = true } = {}
+    ) {
         this.level = level;
         this.world = level.world;
-        this.plantPattern = Array.isArray(plants) ? null : plants;
-        this.layoutSpec = { plants: this.plantPattern ? [] : plants, predators, nest };
+        this.patterns = {
+            plant: Array.isArray(plants) ? null : plants,
+            predator: Array.isArray(predators) ? null : predators,
+        };
+        this.layoutSpec = {
+            plants: this.patterns.plant ? [] : plants,
+            predators: this.patterns.predator ? [] : predators,
+            nest,
+        };
         this.pellets = pellets;
+        this.progress = persist ? this.world.progress ?? null : null;
         this.pelletSources = new Map();
         this.owed = new Map();
-        /** Starved squids on their way down: vehicle → { t, start: Matrix4 }. */
+        /** Squids on their way out: vehicle → { t, start: Matrix4, duration, to?: {x, z} }. */
         this.sinking = new Map();
         this.sinkStarts = new Map(); // one Matrix4 per vehicle, made on its first death
         this.sinkMatrix = new Matrix4();
         this.sincePageCheck = 0;
+        this.sinceStats = STATS_EVERY;
+        /** Where the page ends (z), measured on start and once a second (not per frame: it reads layout). */
+        this.pageEnd = 0;
 
-        const hasPlants = Boolean(this.plantPattern) || plants.length > 0;
-        this.plants = hasPlants ? createGlowPlants() : null;
+        const hasPlants = Boolean(this.patterns.plant) || plants.length > 0;
+        const hasPredators = Boolean(this.patterns.predator) || predators.length > 0;
+        this.plants = hasPlants ? createGlowPlants({ capacity: PATTERN_MAX }) : null;
         if (this.plants) level.root.add(this.plants.mesh);
+        this.lures = hasPredators ? createPredatorLures({ capacity: PATTERN_MAX }) : null;
+        if (this.lures) level.root.add(this.lures.mesh);
 
         this.clouds = {};
         for (const [kind, look] of Object.entries(CLOUDS)) {
             if (kind === "plant" && !hasPlants) continue;
-            if (kind === "predator" && !predators.length) continue;
+            if (kind === "predator" && !hasPredators) continue;
             const cloud = createPlanktonEmitter({ rate: 0, seed: kind.length * 31, ...look });
             cloud.spread = look.spread;
             level.root.add(cloud.points);
             this.clouds[kind] = cloud;
         }
+
+        this.hatchery = cycle ? new Hatchery({ level, pageEndZ: () => this.pageEnd }) : null;
+
+        if (this.progress) {
+            this.events = new AbortController();
+            const { signal } = this.events;
+            // Posts read here or in another tab make room for more squids.
+            this.progress.onChange((state) => this.eco?.setMaxAlive(maxSquids(state)), { signal });
+            // The HUD's "start over" (here or in another tab): a fresh school, generation 1.
+            this.progress.onReset(() => this.eco && this.start(this.seed, this.rules), { signal });
+        }
         this.start(seed, rules);
+    }
+
+    /** Hidden objects the World draws once on load (GPU warm-up). */
+    get warmUp() {
+        return this.hatchery?.warmUp ?? [];
     }
 
     /**
@@ -85,17 +137,29 @@ class EcosystemDriver {
      * changed in the lab survive a restart: the same object is kept).
      */
     start(seed, rules = {}) {
+        this.seed = seed;
+        this.rules = rules;
         const focus = this.level.focus ?? { x: 0, z: 0 };
         const slots = this.level.vehicles.length; // never more squids than the level made
         const whole = Boolean(rules.sources && rules.hunger);
         let config = rules;
         if (whole) rules.population.slots = Math.min(rules.population.slots, slots);
         else config = { ...rules, population: { ...rules.population, slots: Math.min(rules.population?.slots ?? slots, slots) } };
-        this.eco = new Ecosystem({ seed, config, avatar: { x: focus.x, z: focus.z } });
+
+        const saved = this.#savedSchool();
+        this.eco = new Ecosystem({ seed, config, avatar: { x: focus.x, z: focus.z }, ...saved });
         if (whole) this.eco.config = rules;
+        if (this.progress) {
+            this.eco.setMaxAlive(maxSquids(this.progress.state));
+            this.#save();
+        }
+
         this.placed = [];
         this.sinking.clear();
-        if (this.plantPattern) this.layoutSpec.plants = this.#patternPlants();
+        this.hatchery?.reset();
+        this.pageEnd = this.#pageEndZ();
+        if (this.patterns.plant) this.layoutSpec.plants = this.#patternSpecs(this.patterns.plant);
+        if (this.patterns.predator) this.layoutSpec.predators = this.#patternSpecs(this.patterns.predator, this.#predatorDensity());
         for (const spec of this.layoutSpec.plants) this.placed.push([this.eco.addSource({ kind: "plant", x: 0, z: spec.z }), spec]);
         for (const spec of this.layoutSpec.predators) this.placed.push([this.eco.addSource({ kind: "predator", x: 0, z: spec.z }), spec]);
         if (this.layoutSpec.nest) this.eco.setNest(this.layoutSpec.nest.x, this.layoutSpec.nest.z);
@@ -104,6 +168,7 @@ class EcosystemDriver {
         for (const cloud of Object.values(this.clouds)) cloud.clear();
         this.layout();
         this.syncVehicles(true);
+        this.sinceStats = STATS_EVERY;
         return this.eco;
     }
 
@@ -116,10 +181,10 @@ class EcosystemDriver {
         }
     }
 
-    /** The part of the y = 0 plane the camera sees (it looks straight down). */
+    /** The part of the y = 0 plane the camera sees right now (it looks straight down). */
     viewRect(out = {}) {
         const camera = this.world.camera;
-        const { halfW, halfH } = this.#halfSize();
+        const { halfW, halfH } = this.#halfSize(camera.position.y);
         out.minX = camera.position.x - halfW;
         out.maxX = camera.position.x + halfW;
         out.minZ = camera.position.z - halfH;
@@ -138,11 +203,13 @@ class EcosystemDriver {
         const dt = scaled / substeps;
         const focus = this.level.focus;
         if (focus) eco.setAvatar(focus.x, focus.z);
-        if (this.#halfSize().halfW !== this.laidOutFor) this.layout(); // camera height/aspect changed
+        if (this.#halfSize().halfW !== this.laidOutFor) this.layout(); // the view's aspect changed
         this.sincePageCheck += delta;
-        if (this.plantPattern && this.sincePageCheck >= PAGE_CHECK_EVERY) {
+        if (this.sincePageCheck >= PAGE_CHECK_EVERY) {
             this.sincePageCheck = 0;
-            this.#fitPlantsToPage();
+            this.pageEnd = this.#pageEndZ();
+            this.#fitToPage("plant");
+            this.#fitToPage("predator");
         }
         this.view = this.viewRect(this.view);
         eco.setView(this.view);
@@ -162,6 +229,7 @@ class EcosystemDriver {
                 for (const event of eco.step(dt)) {
                     events.push(event);
                     if (event.type === "starved") this.#startSinking(event.squid);
+                    else if (event.type === "caught") this.#startSinking(event.squid, event.source);
                 }
                 this.syncVehicles();
                 for (let i = 0; i < vehicles.length; i++) {
@@ -175,14 +243,26 @@ class EcosystemDriver {
             this.syncVehicles();
             this.level.entityManager.update(0);
         }
+        if (this.progress && events.some((event) => SCHOOL_EVENTS.has(event.type))) this.#save();
         this.#updateSinking(scaled);
         this.#updateClouds(scaled);
+        const dark = Boolean(this.world.daylight?.dark);
         if (this.plants) {
-            this.plants.setDark(Boolean(this.world.daylight?.dark));
+            this.plants.setDark(dark);
             this.plants.update(eco.sources, scaled);
         }
+        if (this.lures) {
+            this.lures.setDark(dark);
+            this.lures.update(eco.sources, eco.squids, eco.time, scaled);
+        }
+        this.hatchery?.update(scaled, eco, events);
         const avatar = eco.avatar;
         this.world.avatar?.setPlanktonLevel?.(avatar.capacity > 0 ? avatar.amount / avatar.capacity : 1);
+        this.sinceStats += delta;
+        if (this.progress && this.sinceStats >= STATS_EVERY) {
+            this.sinceStats = 0;
+            this.#publishStats();
+        }
         return events;
     }
 
@@ -206,9 +286,18 @@ class EcosystemDriver {
     }
 
     dispose() {
+        this.events?.abort();
+        if (this.progress) {
+            this.#save();
+            this.#publishStats(null);
+        }
         this.world.avatar?.setPlanktonLevel?.(1);
+        this.hatchery?.dispose();
+        this.hatchery = null;
         this.plants?.dispose();
         this.plants = null;
+        this.lures?.dispose();
+        this.lures = null;
         this.sinking.clear();
         for (const cloud of Object.values(this.clouds)) {
             cloud.points.removeFromParent();
@@ -219,14 +308,54 @@ class EcosystemDriver {
         this.eco = null;
     }
 
-    /** Plant specs from the pattern, from `from` to the bottom of the page. */
-    #patternPlants() {
-        const { from, every, fx } = this.plantPattern;
-        const end = this.#pageEndZ();
+    // ── The visitor's school (resources/js/fosa/progress.js) ──────────────
+
+    /** The school and generation to start with: what the visitor left (or a hatch if none was left). */
+    #savedSchool() {
+        if (!this.progress) return {};
+        const state = this.progress.state;
+        const max = maxSquids(state);
+        if (state.school === 0) {
+            // The last page ended a cycle: the eggs hatched while the visitor was elsewhere.
+            return { alive: Math.min(SCHOOL.start, max), generation: state.generation + 1 };
+        }
+        return { alive: Math.min(state.school ?? SCHOOL.start, max), generation: state.generation };
+    }
+
+    #save() {
+        if (!this.progress || !this.eco) return;
+        this.progress.setSchool(this.eco.alive.length);
+        this.progress.setGeneration(this.eco.generation);
+    }
+
+    #publishStats(stats = this.#stats()) {
+        if (typeof document === "undefined") return;
+        document.dispatchEvent(new CustomEvent(STATS_EVENT, { detail: stats }));
+    }
+
+    #stats() {
+        const { alive, maxAlive, hunger, generation } = this.eco.stats;
+        return { alive, maxAlive, hunger, generation, ending: Boolean(this.hatchery?.active) || alive === 0 };
+    }
+
+    // ── Sources along the page ────────────────────────────────────────────
+
+    /** How many times denser the lures are after the visitor's absence (1 = as configured). */
+    #predatorDensity() {
+        const absence = this.patterns.predator?.absence;
+        if (!absence || !this.progress) return 1;
+        const extra = Math.min(absence.maxExtra, Math.floor(daysAway(this.progress.state) / absence.perDays));
+        return 1 + Math.max(0, extra);
+    }
+
+    /** Specs from a pattern, from `from` to the bottom of the page (`density` packs them closer). */
+    #patternSpecs({ from, every, fx }, density = 1) {
+        const end = this.pageEnd;
+        const step = every / density;
         const specs = [];
-        for (let z = from, i = 0; z <= end || specs.length < 2; z += every, i++) {
+        for (let z = from, i = 0; z <= end || specs.length < 2; z += step, i++) {
             specs.push({ fx: fx[i % fx.length], z });
-            if (specs.length >= 32) break;
+            if (specs.length >= PATTERN_MAX) break;
         }
         return specs;
     }
@@ -240,14 +369,16 @@ class EcosystemDriver {
         return maxScroll * factor + this.#halfSize().halfH - 4;
     }
 
-    /** Add or remove plants at the end when the page got longer or shorter. */
-    #fitPlantsToPage() {
-        const wanted = this.#patternPlants();
-        const current = this.placed.filter(([source]) => source.kind === "plant");
+    /** Add or remove sources at the end when the page got longer or shorter. */
+    #fitToPage(kind) {
+        const pattern = this.patterns[kind];
+        if (!pattern) return;
+        const wanted = this.#patternSpecs(pattern, kind === "predator" ? this.#predatorDensity() : 1);
+        const current = this.placed.filter(([source]) => source.kind === kind);
         if (wanted.length === current.length) return;
         if (wanted.length > current.length) {
             for (const spec of wanted.slice(current.length)) {
-                this.placed.push([this.eco.addSource({ kind: "plant", x: 0, z: spec.z }), spec]);
+                this.placed.push([this.eco.addSource({ kind, x: 0, z: spec.z }), spec]);
             }
         } else {
             for (const [source] of current.slice(wanted.length)) {
@@ -255,26 +386,34 @@ class EcosystemDriver {
                 this.placed.splice(this.placed.findIndex(([s]) => s === source), 1);
             }
         }
-        this.layoutSpec.plants = wanted;
+        if (kind === "plant") this.layoutSpec.plants = wanted;
+        else this.layoutSpec.predators = wanted;
         this.layout();
     }
 
-    /** A starved squid stops steering and sinks from where it died. */
-    #startSinking(squid) {
+    // ── Deaths ────────────────────────────────────────────────────────────
+
+    /** A starved squid stops steering and sinks; a caught one is pulled into the lure. */
+    #startSinking(squid, lure = null) {
         const vehicle = this.level.vehicles[squid.id];
         if (!vehicle) return;
         let start = this.sinkStarts.get(vehicle);
         if (!start) this.sinkStarts.set(vehicle, (start = new Matrix4()));
         start.copy(vehicle._renderComponent.matrix);
         vehicle.active = false;
-        this.sinking.set(vehicle, { t: 0, start });
+        this.sinking.set(vehicle, {
+            t: 0,
+            start,
+            duration: lure ? SNAP.duration : SINK.duration,
+            to: lure ? { x: lure.x, z: lure.z } : null,
+        });
     }
 
-    /** Down, smaller and away; hidden at the bottom. */
+    /** Down, smaller and away (or into the lure); hidden at the end. */
     #updateSinking(delta) {
         for (const [vehicle, fall] of this.sinking) {
             fall.t += delta;
-            const k = Math.min(1, fall.t / SINK.duration);
+            const k = Math.min(1, fall.t / fall.duration);
             const mesh = vehicle._renderComponent;
             if (k >= 1) {
                 this.sinking.delete(vehicle);
@@ -282,20 +421,33 @@ class EcosystemDriver {
                 mesh.matrix.identity();
                 continue;
             }
-            const scale = 1 - 0.6 * k;
-            this.sinkMatrix.makeScale(scale, scale, scale);
-            mesh.matrix.copy(fall.start).multiply(this.sinkMatrix);
-            mesh.matrix.elements[13] -= SINK.depth * k * k; // accelerating fall
+            const e = mesh.matrix.elements;
+            if (fall.to) {
+                // Caught: swallowed whole, fast, toward the lure.
+                const scale = 1 - 0.95 * k;
+                this.sinkMatrix.makeScale(scale, scale, scale);
+                mesh.matrix.copy(fall.start).multiply(this.sinkMatrix);
+                const pull = k * k;
+                e[12] += (fall.to.x - fall.start.elements[12]) * pull;
+                e[14] += (fall.to.z - fall.start.elements[14]) * pull;
+            } else {
+                const scale = 1 - 0.6 * k;
+                this.sinkMatrix.makeScale(scale, scale, scale);
+                mesh.matrix.copy(fall.start).multiply(this.sinkMatrix);
+                e[13] -= SINK.depth * k * k; // accelerating fall
+            }
             mesh.matrixWorldNeedsUpdate = true;
         }
     }
 
-    #halfSize() {
+    /** Half the view on the y = 0 plane, from `height` (default: the level's camera height, not a dive). */
+    #halfSize(height = this.level.config.camera?.height ?? this.world.camera.position.y ?? 120) {
         const camera = this.world.camera;
-        const height = camera.position.y || this.level.config.camera?.height || 120; // not placed yet on load
-        const halfH = height * Math.tan(MathUtils.degToRad(camera.fov / 2));
+        const halfH = (height || 120) * Math.tan(MathUtils.degToRad(camera.fov / 2));
         return { halfH, halfW: halfH * (camera.aspect || 1) };
     }
+
+    // ── Food the world brings in ──────────────────────────────────────────
 
     /** The sub's pellets as sim sources; eaten in the sim → eaten in the world. */
     #bridgePellets() {
@@ -342,5 +494,8 @@ class EcosystemDriver {
         }
     }
 }
+
+/** Events that change the school's size or generation (saved as they happen). */
+const SCHOOL_EVENTS = new Set(["starved", "caught", "born", "cycleEnd", "hatch"]);
 
 export { EcosystemDriver };

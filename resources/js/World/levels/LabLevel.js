@@ -67,9 +67,10 @@ class LabLevel extends Level {
                 { fx: -0.75, z: 62 },
                 { fx: 0.75, z: 96 },
             ],
-            /** Nests (end-of-cycle hatching); E6 will add one per page third. */
+            /** Where eggs hatch until a cycle ends (then: under the middle of the view, systems/Hatchery.js). */
             nest: { x: 0, z: 0 },
             pellets: true,
+            persist: false, // a demo: the visitor's school stays as it was
         },
     };
 

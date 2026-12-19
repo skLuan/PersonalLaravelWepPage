@@ -21,9 +21,10 @@ async function boot() {
     if (!container) return null;
 
     await whenIdle();
-    const [{ World }, { levelFor }] = await Promise.all([
+    const [{ World }, { levelFor }, { getProgress }] = await Promise.all([
         import("./World/World.js"),
         import("./World/levels/index.js"),
+        import("./fosa/progress.js"),
     ]);
 
     // data-food-interval (seconds) overrides how often the submarine drops food.
@@ -31,6 +32,7 @@ async function boot() {
     const world = new World(container, {
         debug: new URLSearchParams(window.location.search).has("debug3d"),
         food: Number.isFinite(interval) ? { interval } : {},
+        progress: getProgress(), // La Fosa's memory: the school, its generation, posts read
     });
     await world.loadLevel(levelFor({ id: container.dataset.level, pathname: window.location.pathname }));
     world.start();

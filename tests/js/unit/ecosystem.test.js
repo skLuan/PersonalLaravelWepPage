@@ -125,7 +125,7 @@ describe('Ecosystem', () => {
     it('without food everyone starves, the cycle ends, and eggs hatch at the nest', () => {
         const eco = new Ecosystem({ config: { sources: { avatar: { emit: 0, capacity: 0 } } } });
         eco.setNest(-30, 40);
-        // The slowest appetite empties in ~86 s, +6 s grace, +6 s to hatch.
+        // The slowest appetite empties in ~86 s, +6 s grace, +8 s to hatch.
         const events = [];
         for (let t = 0; t < 120 && !events.some((e) => e.type === 'hatch'); t += 1 / 30) {
             moveSquids(eco, 1 / 30);
