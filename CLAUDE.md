@@ -59,7 +59,7 @@ Deployment isn't built yet. The plan is GitHub Actions → Hostinger over SSH, c
 | Components | Classes in `app/View/Components/`, Blade in `resources/views/components/` |
 | 3D entry | `resources/js/3dMain.js`. Lazy-loads the engine, creates one `World`, loads the level from `data-level` or the URL path |
 | Ecosystem | `resources/js/World/ecosystem/` (rules, no three.js; design in `docs/ecosystem.md`), lab level `levels/LabLevel.js` at `/{locale}/lab`, end of a cycle `systems/Hatchery.js` |
-| La Fosa (visitor side) | `resources/js/fosa/` from `app.js` on every page: `progress.js` (the `localStorage.fosa` store + events), `reading.js` (post read), `hud.js`; Blade `components/fosa/{hud,stats}` (`<x-fosa.hud />` in the navbar and mobile menu) |
+| La Fosa (visitor side) | `resources/js/fosa/` from `app.js` on every page: `progress.js` (the `localStorage.fosa` store + events), `reading.js` (post read), `hud.js`, `soundSwitch.js` (+ `sound.js`, Web Audio, loaded on demand); Blade `components/fosa/{hud,stats}` (`<x-fosa.hud />` in the navbar and mobile menu) |
 | 3D engine | `resources/js/World/` → `World.js` (the "meta game": renderer, camera, loop, input), `levels/` (`Level` base, `PortfolioLevel`, `BlogLevel`, registry), `components/` (`PathCreator`, `squid`, …), `systems/` (`Loop`, `Resizer`, `VehicleStateController`, …) |
 | JS tests | `tests/js/unit` (Vitest, `npm test`: global UI modules, La Fosa + 3D engine), `tests/js/memory` (Playwright memory tests, `npm run test:memory`), harness page `tests/js/harness/world`. Both run in CI (`tests.yml`) |
 | Styles | `resources/css/app.css`, theme tokens in `tailwind.config.js` |

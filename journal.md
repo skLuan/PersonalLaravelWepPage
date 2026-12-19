@@ -29,6 +29,37 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-19 (2): La Fosa's sound (E13b), the free half
+
+**Branch:** `claude/exciting-meitner-7l8lvm` · **Goal:** Luan offered half of the remaining session for whatever I wanted. I chose to give La Fosa a voice: a generated soundscape that plays what the ecosystem does (plan E13b), off by default, in one commit that is easy to keep, tune or drop.
+
+### Done
+- `resources/js/fosa/sound.js` (Web Audio, no files): drone in A + its fifth (two voices; hunger detunes one so it beats), breathing filter, brown-noise water, glints by school size, bell per birth, 2.6 s sinking tone per starved squid, thump per catch; cycle end = drone dims, A add9 chord swells with the star, a quickening heartbeat, the hatch's arpeggio. Day brighter, night deeper. Compressor, 16-voice cap, every node freed.
+- `resources/js/fosa/soundSwitch.js`: the HUD switch (`aria-pressed`), saved as `sound` in the store; the engine chunk loads only once wanted; the `AudioContext` is created only inside a gesture and only where a school swims (`fosa:stats`); hidden tab, school gone or switch off → fade, then `suspend()`.
+- `EcosystemDriver` publishes `fosa:sim` (starved, caught, born, cycleEnd, hatch) on home/blog. Store: `sound` + `setSound()`.
+- HUD: "Sound" switch + hint (en/es); "Start over" now says it also turns the sound off; privacy policy: one line on the `sound` flag (en/es).
+- `.skl-fosa-panel`: capped at the viewport height, scrolls inside (the desktop header is fixed, so a tall panel's end could be out of reach).
+- Tests: `fosaSound.test.js` (19), a `fosa:sim` world test, `FakeAudioContext` in `support.js`, `sound` in the store's repair test.
+- Docs: architecture, ecosystem (new Sound section), plan (E13b ticked), development, CLAUDE.md.
+
+### ✅ Works (verified)
+- `npm test`: 15 files, **180 passed**. Memory specs (preinstalled Chromium, temporary config, deleted): **9 passed**, all GL/listener counts 0. `php artisan test`: **101 passed**. `artisan optimize` OK. `npx vite build`: engine chunk `sound-*.js` 5.9 kB (2.4 kB gz), `app.js` +2.7 kB.
+- Offline renders of the real engine (`OfflineAudioContext` in headless Chromium, a scripted 44 s visit) checked with band levels and a spectrogram: no NaN, no clipping (peak −11.8 dBFS), drone ≈ −22 dBFS RMS, ending ≈ −24.5; every event shows where scripted; the 165 Hz band swings 2.7 dB fed vs 24 dB starving (the beating). The first render was ~27 dB bass-heavy, the water inaudible and the sinking tone gone in ~1 s; all three fixed.
+- Real app (built assets, Chromium): off by default (no context, no engine download); the click → one running context + the chunk; the next page (blog) waits for a gesture, then runs; a post page makes none; switched off from a post → none at home; no page errors. The panel fits at 1366×768.
+
+### ❌ Broken / not working
+- Nothing known.
+
+### ❔ Not verified
+- **How it sounds.** Nobody has listened on real speakers or headphones; I could only measure. Laptop speakers lose most of the drone below ~150 Hz (the 165/220 Hz voices and the water carry it there).
+- Safari/iOS (`webkitAudioContext`; the iPhone mute switch silences Web Audio), Firefox; CPU on phones while it plays.
+- Screen readers on the switch (`aria-pressed` checked in the DOM only).
+
+### Next
+- Luan: listen (turn it on at home, or the preview WAV shared in the session), then keep, tune (`LEVELS` in `sound.js`) or drop (revert the one commit).
+
+---
+
 ## 2026-12-19: La Fosa becomes a game: lures, life cycle, HUD, posts read, privacy
 
 **Branch:** `claude/exciting-meitner-7l8lvm` (from `main` e963da2) · **Goal:** Luan gave creative freedom to move the project forward a lot. Chosen: close Phase 2b's loop (E5, E6, E7, E9, E9b), so a visitor's school lives, dies, hatches and grows with what they read.

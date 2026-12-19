@@ -54,6 +54,7 @@
                 <li>{{ __('privacy.device.read') }}</li>
                 <li>{{ __('privacy.device.school') }}</li>
                 <li>{{ __('privacy.device.visits') }}</li>
+                <li>{{ __('privacy.device.sound') }}</li>
                 <li>{{ __('privacy.device.subscribed') }}</li>
             </ul>
             <p>{{ __('privacy.device.not_sent') }}</p>

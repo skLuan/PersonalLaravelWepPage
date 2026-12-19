@@ -157,7 +157,7 @@ Design and rules in [ecosystem.md](ecosystem.md). **Rule for every item: the vis
 - [ ] **E11. Portfolio school**: one procedural creature per project inside "Ping" (sonar contacts); opening a project lights it.
 - [ ] **E12. Newsletter**: own list with double opt-in (rate limit, honeypot), shown softly at the end of a cycle and in the blog; subscribing hatches a guardian creature (random seed, never from the email). Medium: export our list and import it there by hand (Medium has an import/export UI, no public API found on 2026-12-08). Verify first.
 - [ ] **E13. Later mechanics**: light power (radius), light quality (light vs plankton), plankton regeneration, bought with nest points (E6b).
-- [ ] **E13b. Sound**: ambient sound, off by default. Later.
+- [x] **E13b. Sound** (2026-12-19): `resources/js/fosa/sound.js` + `soundSwitch.js`, a "Sound" switch in the HUD, off by default: a drone in A (its fifth beats when the school is hungry), water, glints, a bell per birth, a sinking tone per starved squid, a thump per catch, and the cycle end's chord + heartbeat + hatch arpeggio. Generated live (Web Audio), only where a school swims, only after a gesture. Later: Luan to listen and tune (levels in `LEVELS`), maybe sonar pings on the portfolio.
 - [ ] **E14. v2 collective reef**: anonymous aggregated counters on the server (reads per post, subscribers), rate-limited.
 
 ## Phase 3: Content and operations

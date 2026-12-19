@@ -1,13 +1,15 @@
 // La Fosa on every page (imported by app.js; docs/ecosystem.md): counts the
 // visit, runs the reading tracker on post pages, remembers projects opened
-// from the portfolio, and fills the HUD in the menu. The 3D world (home, blog)
-// reads and writes the same progress (resources/js/fosa/progress.js).
+// from the portfolio, fills the HUD in the menu and runs its sound switch.
+// The 3D world (home, blog) reads and writes the same progress
+// (resources/js/fosa/progress.js).
 //
 // Never throws: app.js must still reach Alpine.start() if any of this fails.
 
 import { getProgress } from "./progress.js";
 import { initReadingTracker } from "./reading.js";
 import { initHud } from "./hud.js";
+import { initSound } from "./soundSwitch.js";
 
 function attempt(task) {
     try {
@@ -39,6 +41,7 @@ export function initFosa({ doc = document, progress = getProgress() } = {}) {
     attempt(() => initReadingTracker({ root: doc, win: doc.defaultView, progress }));
     attempt(() => trackProjects(doc, progress));
     attempt(() => initHud({ doc, progress, first: visit.first }));
+    attempt(() => initSound({ doc, progress }));
     return progress;
 }
 

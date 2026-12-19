@@ -32,6 +32,7 @@ return [
     'device.read' => 'which posts you have read to the end (one entry per post, whichever language you read it in) and which projects you opened from the portfolio;',
     'device.school' => 'the state of your school: how many squids are alive, their generation, and points;',
     'device.visits' => 'when you first and last visited, how many visits you made, and how long you were away (a longer absence brings more predators);',
+    'device.sound' => 'whether you turned on La Fosa\'s sound (off unless you choose it; the sound is generated in your browser, not streamed);',
     'device.subscribed' => 'whether you subscribed to the newsletter (not available yet, so always "no").',
     'device.not_sent' => 'The record holds no personal information. The site\'s code never sends it anywhere: it is only read in your browser, to draw the game and the La Fosa panel in the menu. It is not used for analytics, although Microsoft Clarity\'s session replays (see below) can show that panel like any other part of the page.',
     'device.reset' => 'The record stays until you clear it: use "Start over" in the La Fosa panel of the menu, or delete this site\'s data in your browser settings.',

@@ -32,6 +32,7 @@ return [
     'device.read' => 'qué publicaciones leíste hasta el final (una entrada por publicación, sin importar el idioma en que la leas) y qué proyectos abriste desde el portafolio;',
     'device.school' => 'el estado de tu cardumen: cuántos calamares están vivos, su generación y los puntos;',
     'device.visits' => 'cuándo fue tu primera y tu última visita, cuántas visitas hiciste y cuánto tiempo estuviste fuera (una ausencia más larga trae más depredadores);',
+    'device.sound' => 'si activaste el sonido de La Fosa (apagado salvo que lo elijas; se genera en tu navegador, no se transmite);',
     'device.subscribed' => 'si te suscribiste al boletín (todavía no existe, así que siempre es "no").',
     'device.not_sent' => 'El registro no contiene información personal. El código del sitio nunca lo envía a ninguna parte: solo se lee en tu navegador, para dibujar el juego y el panel de La Fosa en el menú. No se usa para analítica, aunque las grabaciones de sesión de Microsoft Clarity (ver más abajo) pueden mostrar ese panel como cualquier otra parte de la página.',
     'device.reset' => 'El registro se queda hasta que lo borres: usa "Empezar de nuevo" en el panel de La Fosa del menú, o borra los datos de este sitio en la configuración de tu navegador.',

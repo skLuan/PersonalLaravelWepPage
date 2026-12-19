@@ -91,9 +91,10 @@ describe('La Fosa progress (localStorage)', () => {
 
         storage.setItem(
             FOSA_KEY,
-            JSON.stringify({ v: 1, generation: -3, school: 99, points: 'many', read: ['a', 'a', 7, '', null, 'b'], visits: 0 })
+            JSON.stringify({ v: 1, generation: -3, school: 99, points: 'many', read: ['a', 'a', 7, '', null, 'b'], visits: 0, sound: 'yes' })
         );
         const state = make().state;
+        expect(state.sound).toBe(false); // only a real `true` turns the sound on
         expect(state.generation).toBe(1);
         expect(state.school).toBe(10);
         expect(state.points).toBe(0);

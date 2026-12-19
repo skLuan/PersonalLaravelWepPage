@@ -9,9 +9,9 @@ discussion, before any of it was built. The build order is Phase 2b in
 Status (2026-12-19): **partly built**. Running on home and blog: the plankton
 economy (avatar, plants, drifting plankton, the sub's pellets), predator lures,
 absence, the life cycle with the star and the nest, the HUD, reading progress
-and persistence (E0–E7, E9, E9b in [plan.md](plan.md)). Not built yet: nests
-and points, the home tutorial and zones, the blog reef, the portfolio school,
-the newsletter, sound, the collective v2. Notes marked **Built** below say how
+and persistence (E0–E7, E9, E9b in [plan.md](plan.md)), and sound (E13b). Not
+built yet: nests and points, the home tutorial and zones, the blog reef, the
+portfolio school, the newsletter, the collective v2. Notes marked **Built** below say how
 the design turned out in code; the engine side is in
 [architecture.md](architecture.md) → Ecosystem on the pages.
 
@@ -221,6 +221,33 @@ birth, a hatch) and when the page unloads. Reset: "Start over" in the HUD
 this key (`#fosa`). Known limit: two open tabs with worlds each save their own
 school; the last one to save wins.
 
+## Sound
+
+Off by default, and only ever started by the visitor (a "Sound" switch in the
+HUD). It follows the same golden rule: the visitor doesn't play it, it plays
+what the ecosystem does.
+
+**Built (E13b):** generated live with Web Audio, no recordings
+(`resources/js/fosa/sound.js`):
+
+- **The abyss:** a low drone in A (55 + 110 Hz) with its fifth, under a filter
+  that breathes every ~17 s, plus filtered brown noise for the water. Day
+  opens the filter and raises the water ("there is something above"); night
+  closes it.
+- **Hunger:** the fifth is two voices in unison; a hungry school detunes one,
+  so the drone trembles (beats, ~2 Hz when starving).
+- **Life:** a small bell when a squid is born, a tone that sinks for as long as
+  a starved squid falls (2.6 s), a muffled thump when a lure catches one, rare
+  high glints of plankton (more with more squids).
+- **The end of a cycle:** the drone dims, a wide A major add9 chord swells as
+  the star shows, a heartbeat quickens while the eggs get ready, and the hatch
+  is a rising arpeggio; the drone comes back with the camera.
+
+It plays only where a school swims (home, blog), only after a gesture (browser
+rule), and falls silent when the tab is hidden. Levels were checked on an
+offline render (no clipping, about −22 dBFS RMS for the drone), not by ear on
+real speakers yet.
+
 ## Later mechanics (not in the first version)
 
 - **Light power:** the radius of the avatar's light.
@@ -236,4 +263,5 @@ They are bought with the **points** from nests and hidden interactions (see
   running the simulation (plan E0) and calibrating.
 - Which scroll patterns earn points, and how a visitor can learn they exist.
 - How the later mechanics are spent (where the points are used: the nest?).
-- Sound: yes, later; off by default.
+- Sound: built (see Sound); still to decide by ear whether it suits the site,
+  and whether the portfolio gets sonar pings.

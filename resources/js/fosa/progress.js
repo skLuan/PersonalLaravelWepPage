@@ -2,8 +2,9 @@
 //
 // One localStorage key ("fosa"), versioned, holding ids and counters only:
 // posts read (their translation group, so translations count once), projects
-// opened, the generation, the school's size, nest points, and when the visitor
-// was last here (for absence → predators). No cookies, nothing sent anywhere.
+// opened, the generation, the school's size, nest points, when the visitor
+// was last here (for absence → predators) and whether they turned the sound
+// on. No cookies, nothing sent anywhere.
 //
 // Used on every page (app.js: reading tracker, HUD) and by the 3D world
 // (EcosystemDriver), possibly as two module instances, so nothing is cached
@@ -25,6 +26,12 @@ export const RESET_EVENT = "fosa:reset";
  * `{ alive, maxAlive, hunger, generation, ending }`, or null when it stops.
  */
 export const STATS_EVENT = "fosa:stats";
+/**
+ * What happens to the school, as it happens (EcosystemDriver, home and blog):
+ * `detail.type` is "starved", "caught", "born", "cycleEnd" or "hatch". The
+ * sound (fosa/soundSwitch.js) plays them.
+ */
+export const SIM_EVENT = "fosa:sim";
 
 /** Squids at the start of a cycle; each post read makes room for one more, up to `max`. */
 export const SCHOOL = { start: 5, max: 10 };
@@ -49,6 +56,7 @@ function blank(now) {
         read: [],
         projects: [],
         subscribed: false,
+        sound: false,
     };
 }
 
@@ -76,6 +84,7 @@ export function sanitize(raw, now = Date.now()) {
         read: idList(raw.read),
         projects: idList(raw.projects),
         subscribed: raw.subscribed === true,
+        sound: raw.sound === true,
     };
 }
 
@@ -234,6 +243,12 @@ export function createProgress({ storage = pageStorage(), events = globalThis.do
         setSchool(alive) {
             if (alive === read().school) return;
             update((state) => (state.school = alive));
+        },
+
+        /** The visitor turned La Fosa's sound on or off (fosa/soundSwitch.js). */
+        setSound(on) {
+            if (Boolean(on) === read().sound) return;
+            update((state) => (state.sound = Boolean(on)));
         },
 
         addPoints(points = 1) {

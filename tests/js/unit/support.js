@@ -1,4 +1,4 @@
-// Test doubles for the 3D unit tests.
+// Test doubles for the unit tests (3D, storage, audio).
 import { BoxGeometry, DataTexture, Group, Mesh, MeshStandardMaterial } from 'three';
 
 /**
@@ -123,6 +123,166 @@ export function fakeStorage({ blocked = false } = {}) {
         setItem: (key, value) => (guard(), void map.set(key, String(value))),
         removeItem: (key) => (guard(), void map.delete(key)),
     };
+}
+
+/** An AudioParam double: keeps `value` and the automation calls in `events`. */
+function fakeParam(value = 0) {
+    const param = {
+        value,
+        events: [],
+        setValueAtTime(v, t) {
+            param.events.push(['set', v, t]);
+            param.value = v;
+            return param;
+        },
+        linearRampToValueAtTime(v, t) {
+            param.events.push(['linear', v, t]);
+            return param;
+        },
+        exponentialRampToValueAtTime(v, t) {
+            param.events.push(['exp', v, t]);
+            return param;
+        },
+        setTargetAtTime(v, t, tau) {
+            param.events.push(['target', v, t, tau]);
+            return param;
+        },
+        cancelScheduledValues(t) {
+            param.events.push(['cancel', t]);
+            return param;
+        },
+        /** The value of the last set/ramp/target call (where the param is heading). */
+        get goal() {
+            const last = [...param.events].reverse().find((event) => event[0] !== 'cancel');
+            return last ? last[1] : param.value;
+        },
+    };
+    return param;
+}
+
+/**
+ * A Web Audio double (jsdom has none). Nodes record their connections and
+ * params; sources record start/stop. `advance(seconds)` moves the clock and
+ * ends the sources whose stop time has passed (calling `onended`).
+ */
+export class FakeAudioContext {
+    static created = [];
+
+    constructor() {
+        this.currentTime = 0;
+        this.sampleRate = 8000;
+        this.state = 'running';
+        this.nodes = [];
+        this.listeners = new Set();
+        this.destination = this.#node('destination');
+        FakeAudioContext.created.push(this);
+    }
+
+    #node(kind, params = {}) {
+        const node = {
+            kind,
+            connections: [],
+            disconnected: false,
+            connect: (target) => {
+                node.connections.push(target);
+                return target;
+            },
+            disconnect: () => {
+                node.disconnected = true;
+                node.connections = [];
+            },
+            ...params,
+        };
+        this.nodes.push(node);
+        return node;
+    }
+
+    #source(kind, params) {
+        const node = this.#node(kind, {
+            started: null,
+            stopAt: null,
+            ended: false,
+            onended: null,
+            start: (at = this.currentTime) => {
+                node.started = at;
+            },
+            stop: (at = this.currentTime) => {
+                node.stopAt = at; // the last call wins, as in the spec
+            },
+            ...params,
+        });
+        return node;
+    }
+
+    createGain() {
+        return this.#node('gain', { gain: fakeParam(1) });
+    }
+    createDynamicsCompressor() {
+        return this.#node('compressor', {
+            threshold: fakeParam(-24),
+            knee: fakeParam(30),
+            ratio: fakeParam(12),
+            attack: fakeParam(0.003),
+            release: fakeParam(0.25),
+        });
+    }
+    createDelay() {
+        return this.#node('delay', { delayTime: fakeParam(0) });
+    }
+    createBiquadFilter() {
+        return this.#node('filter', { type: 'lowpass', frequency: fakeParam(350), Q: fakeParam(1) });
+    }
+    createOscillator() {
+        return this.#source('oscillator', { type: 'sine', frequency: fakeParam(440), detune: fakeParam(0) });
+    }
+    createBufferSource() {
+        return this.#source('buffer', { buffer: null, loop: false });
+    }
+    createBuffer(channels, length, sampleRate) {
+        const data = Array.from({ length: channels }, () => new Float32Array(length));
+        return { length, sampleRate, numberOfChannels: channels, getChannelData: (i) => data[i] };
+    }
+
+    /** Sources that are playing now (started, not ended). */
+    get playing() {
+        return this.nodes.filter((node) => node.started !== null && !node.ended && node.start);
+    }
+
+    advance(seconds) {
+        this.currentTime += seconds;
+        for (const node of this.nodes) {
+            if (node.started !== null && node.stopAt !== null && !node.ended && node.stopAt <= this.currentTime) {
+                node.ended = true;
+                node.onended?.();
+            }
+        }
+    }
+
+    #setState(state) {
+        if (this.state === state) return;
+        this.state = state;
+        this.listeners.forEach((listener) => listener());
+        this.onstatechange?.();
+    }
+
+    addEventListener(type, listener, { signal } = {}) {
+        if (type !== 'statechange') return;
+        this.listeners.add(listener);
+        signal?.addEventListener('abort', () => this.listeners.delete(listener));
+    }
+
+    resume() {
+        this.#setState('running');
+        return Promise.resolve();
+    }
+    suspend() {
+        this.#setState('suspended');
+        return Promise.resolve();
+    }
+    close() {
+        this.#setState('closed');
+        return Promise.resolve();
+    }
 }
 
 export function setScrollY(y) {

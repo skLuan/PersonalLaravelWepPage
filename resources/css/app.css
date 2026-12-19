@@ -686,6 +686,32 @@
     .skl-fosa-actions {
         @apply mt-3 flex flex-wrap gap-2;
     }
+    /* Sound: a switch (aria-pressed); the waves light up when it is on. */
+    .skl-fosa-sound-toggle {
+        @apply gap-2;
+    }
+    .skl-fosa-speaker {
+        @apply h-4 w-4 shrink-0;
+    }
+    .skl-fosa-waves {
+        opacity: 0.3;
+        transition: opacity 180ms var(--skl-ease);
+    }
+    .skl-fosa-sound-state {
+        @apply font-normal text-skl-white/60;
+    }
+    .skl-fosa-sound-toggle[aria-pressed="true"] {
+        @apply border-skl-yellow text-skl-yellow;
+    }
+    .skl-fosa-sound-toggle[aria-pressed="true"] .skl-fosa-waves {
+        opacity: 1;
+    }
+    .skl-fosa-sound-toggle[aria-pressed="true"] .skl-fosa-sound-state {
+        @apply text-skl-yellow;
+    }
+    .skl-fosa-hint {
+        @apply mt-2 p-0 text-xs leading-relaxed tracking-normal text-skl-white/60;
+    }
     /* Live regions stay rendered (empty = no height): hiding them would mute the announcement. */
     .skl-fosa-status {
         @apply p-0 text-sm tracking-normal text-skl-yellow;
@@ -728,6 +754,7 @@
         .skl-fosa-toggle,
         .skl-fosa-action,
         .skl-fosa-meter > span,
+        .skl-fosa-waves,
         .skl-fosa-summary::after {
             transition: none;
         }

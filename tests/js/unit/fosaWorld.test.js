@@ -6,7 +6,7 @@ import { HomeLevel } from '../../../resources/js/World/levels/HomeLevel.js';
 import { LabLevel } from '../../../resources/js/World/levels/LabLevel.js';
 import { SEQUENCE } from '../../../resources/js/World/systems/Hatchery.js';
 import { createPredatorLures, warningOf } from '../../../resources/js/World/components/predatorLures.js';
-import { FOSA_KEY, STATS_EVENT, createProgress } from '../../../resources/js/fosa/progress.js';
+import { FOSA_KEY, SIM_EVENT, STATS_EVENT, createProgress } from '../../../resources/js/fosa/progress.js';
 import {
     createFakeRenderer,
     fakeStorage,
@@ -199,6 +199,29 @@ describe('The school between pages (E6)', () => {
         level.tick(1 / 30);
         expect(storage.map.has(FOSA_KEY)).toBe(false);
         world.dispose();
+        document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen').forEach((el) => el.remove());
+    });
+
+    it('tells the page what happens to the school (for the sound); the lab says nothing', async () => {
+        const seen = [];
+        const sim = new AbortController();
+        document.addEventListener(SIM_EVENT, (event) => seen.push(event.detail.type), { signal: sim.signal });
+        const world = makeWorld({ progress: makeProgress() });
+        let level = await world.loadLevel(HomeLevel);
+        level.tick(1 / 30);
+        expect(seen).toEqual([]); // a quiet start
+        starveAll(level.eco);
+        run(level, 8.3);
+        expect(seen.filter((type) => type === 'starved')).toHaveLength(5);
+        expect(seen.slice(5)).toEqual(['cycleEnd', 'hatch']);
+
+        seen.length = 0;
+        level = await world.loadLevel(LabLevel);
+        starveAll(level.eco);
+        level.tick(1 / 30);
+        expect(seen).toEqual([]);
+        world.dispose();
+        sim.abort();
         document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen').forEach((el) => el.remove());
     });
 

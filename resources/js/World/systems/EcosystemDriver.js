@@ -4,7 +4,7 @@ import { createPlanktonEmitter } from "../components/planktonEmitter.js";
 import { createGlowPlants } from "../components/glowPlant.js";
 import { createPredatorLures } from "../components/predatorLures.js";
 import { Hatchery } from "./Hatchery.js";
-import { SCHOOL, STATS_EVENT, daysAway, maxSquids } from "../../fosa/progress.js";
+import { SCHOOL, SIM_EVENT, STATS_EVENT, daysAway, maxSquids } from "../../fosa/progress.js";
 
 /** Longest simulated step; bigger deltas (time scale) are split into substeps. */
 const MAX_STEP = 1 / 20;
@@ -51,7 +51,9 @@ const CLOUDS = {
  *
  * `persist` (home, blog) keeps the school between pages and visits: it starts
  * with the squids and the generation the visitor left, may grow to 5 + one per
- * post read (10 at most), and saves both as they change. The lab doesn't.
+ * post read (10 at most), and saves both as they change. It also tells the
+ * page how the school is doing (`fosa:stats`, twice a second) and what happens
+ * to it (`fosa:sim`), for the HUD and the sound. The lab doesn't.
  *
  * Used by the lab (with its debug UI) and by home and blog (config.ecosystem).
  */
@@ -243,7 +245,10 @@ class EcosystemDriver {
             this.syncVehicles();
             this.level.entityManager.update(0);
         }
-        if (this.progress && events.some((event) => SCHOOL_EVENTS.has(event.type))) this.#save();
+        if (this.progress && events.some((event) => SCHOOL_EVENTS.has(event.type))) {
+            this.#save();
+            this.#publishEvents(events);
+        }
         this.#updateSinking(scaled);
         this.#updateClouds(scaled);
         const dark = Boolean(this.world.daylight?.dark);
@@ -326,6 +331,14 @@ class EcosystemDriver {
         if (!this.progress || !this.eco) return;
         this.progress.setSchool(this.eco.alive.length);
         this.progress.setGeneration(this.eco.generation);
+    }
+
+    /** What happened to the school this step, for the page (fosa:sim; the sound plays it). */
+    #publishEvents(events) {
+        if (typeof document === "undefined") return;
+        for (const { type } of events) {
+            if (SCHOOL_EVENTS.has(type)) document.dispatchEvent(new CustomEvent(SIM_EVENT, { detail: { type } }));
+        }
     }
 
     #publishStats(stats = this.#stats()) {

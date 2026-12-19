@@ -29,6 +29,19 @@
     <p class="skl-fosa-note" data-fosa-note
         data-grow="{{ __('fosa.hud.grow') }}" data-full="{{ __('fosa.hud.full') }}"
         data-elsewhere="{{ __('fosa.hud.elsewhere') }}" data-ending="{{ __('fosa.hud.ending') }}"></p>
+    {{-- Shown by resources/js/fosa/soundSwitch.js where the browser has Web Audio. --}}
+    <div class="skl-fosa-sound" data-fosa-sound-row hidden>
+        <button type="button" class="skl-fosa-action skl-fosa-sound-toggle" data-fosa-sound aria-pressed="false">
+            <svg class="skl-fosa-speaker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" />
+                <path class="skl-fosa-waves" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            <span>{{ __('fosa.hud.sound') }}</span>
+            <span class="skl-fosa-sound-state" data-fosa-sound-state aria-hidden="true"
+                data-on="{{ __('fosa.hud.sound_on') }}" data-off="{{ __('fosa.hud.sound_off') }}">{{ __('fosa.hud.sound_off') }}</span>
+        </button>
+        <p class="skl-fosa-hint">{{ __('fosa.hud.sound_hint') }}</p>
+    </div>
     <div class="skl-fosa-reset">
         <button type="button" class="skl-fosa-action" data-fosa-reset aria-controls="{{ $id }}-confirm" aria-expanded="false">{{ __('fosa.hud.reset') }}</button>
         <div id="{{ $id }}-confirm" class="skl-fosa-confirm" data-fosa-confirm hidden>
