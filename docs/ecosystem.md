@@ -6,8 +6,14 @@ discussion, before any of it was built. The build order is Phase 2b in
 [plan.md](plan.md). The portfolio's visual concept ("Ping") is in
 [DESIGN.md](DESIGN.md); the engine is described in [architecture.md](architecture.md).
 
-Status: **design**. Nothing here is implemented yet, except the submarine food
-(`systems/FoodDropper.js`), which is the seed of the plankton economy.
+Status (2026-12-19): **partly built**. Running on home and blog: the plankton
+economy (avatar, plants, drifting plankton, the sub's pellets), predator lures,
+absence, the life cycle with the star and the nest, the HUD, reading progress
+and persistence (E0–E7, E9, E9b in [plan.md](plan.md)). Not built yet: nests
+and points, the home tutorial and zones, the blog reef, the portfolio school,
+the newsletter, sound, the collective v2. Notes marked **Built** below say how
+the design turned out in code; the engine side is in
+[architecture.md](architecture.md) → Ecosystem on the pages.
 
 ## Concept
 
@@ -97,6 +103,13 @@ Being away for a long time **increases the number of predators on every
 level** (capped, so a returning visitor still has a chance). Nothing else is
 lost while away.
 
+**Built (E5):** home and blog lay one lure every 90 units down the page (about
+3000 px of scroll), at the view's edges, starting below the hero. Every 3 days
+away adds one more per 90 units, up to 3 per 90 (`LURES.absence` in
+`HomeLevel.js`). "Away" is the gap between the last two visits (a visit = a
+page load more than 30 min after the previous one). The lab keeps its own
+fixed predators.
+
 ## Tutorial (home)
 
 The home page teaches the game without text walls:
@@ -116,6 +129,12 @@ minimum time on it. The minimum is set below the average so fast readers are
 not punished: initially `words / 450 wpm` (average adult silent reading is
 around 240 wpm), with a small floor. Calibrate with real numbers. Translations
 of the same post (`translation_group`) count once.
+
+**Built (E9):** `resources/js/fosa/reading.js`, on every page (posts have no
+canvas). "End" = a sentinel after the body has been on screen; "time" = time
+with the tab visible, at least `words / 450 wpm` and never under 15 s. When it
+counts, a short note under the post says so and how big the school can now be.
+Drafts previewed by an admin count for nothing.
 
 ## Nests and points
 
@@ -141,6 +160,15 @@ Not a "game over" screen. Like Rain World's cycles:
 4. At that moment the **newsletter** shows, softly, without blocking anything
    (the visitor can also just wait for the hatch and watch).
 
+**Built (E6), steps 1–3:** `systems/Hatchery.js`, over the sim's 8 s hatch
+delay: the jelly dims, the star shows, the camera sinks toward the nest, seven
+eggs swell, beat and hatch, the camera rises and the new generation swims up.
+The nest is right below the view where the cycle ended (centre of the screen);
+the new generation of 5 hatches there. Near the bottom of any page the star
+glimmers faintly ("there is a star nearby"). If the visitor leaves during an
+ending, the next page starts the next generation directly. Step 4 waits for
+the newsletter (E12).
+
 ## Newsletter (waiting list)
 
 - It is the blog newsletter, a new feature.
@@ -161,6 +189,14 @@ A collapsible panel, as a section of the main menu: squids alive / maximum,
 generation, the school's hunger, posts read, day or night. Hidden by default
 after the first visit.
 
+**Built (E7):** a small squid button with "alive/room" in the desktop navbar
+that opens a panel, and a collapsible section in the mobile menu. Rows: squids
+(alive of room), fed (the school's hunger as a percentage, only on pages with
+a live world), generation, posts read, light (day/night). Points are not shown
+until they exist (E6b). It opens by itself on the first visit only, explains
+itself in one line, holds the reset and links to the privacy policy. Without
+JavaScript it isn't shown.
+
 ## Persistence
 
 - **v1, personal:** `localStorage`, versioned schema, only ids and counters
@@ -173,6 +209,17 @@ after the first visit.
 - **v2, collective:** anonymous aggregated counters on the server (reads per
   post, subscribers, maybe generations), rate-limited. The v1 events are shaped
   so they can be sent later.
+
+**Built (v1, E7 + E9b):** `resources/js/fosa/progress.js`, one key `fosa`:
+`{ v: 1, since, seen, visits, away, generation, school, points, read[],
+projects[], subscribed }` (times in ms, `read` = translation groups, `projects`
+= slugs; `school` = squids alive when the visitor left, `null` before the
+first world). Anything malformed is repaired on read; with storage blocked it
+lives in memory for the page. The school is saved when it changes (a death, a
+birth, a hatch) and when the page unloads. Reset: "Start over" in the HUD
+(asks first). The privacy policy is now in both languages and has a section on
+this key (`#fosa`). Known limit: two open tabs with worlds each save their own
+school; the last one to save wins.
 
 ## Later mechanics (not in the first version)
 

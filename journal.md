@@ -29,6 +29,45 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-19: La Fosa becomes a game: lures, life cycle, HUD, posts read, privacy
+
+**Branch:** `claude/exciting-meitner-7l8lvm` (from `main` e963da2) · **Goal:** Luan gave creative freedom to move the project forward a lot. Chosen: close Phase 2b's loop (E5, E6, E7, E9, E9b), so a visitor's school lives, dies, hatches and grows with what they read.
+
+### Done
+- **E9, `resources/js/fosa/`** (from `app.js`, every page): `progress.js` = one versioned `localStorage` key `fosa` (ids and counters, repaired on read, in-memory if storage is blocked, `fosa:progress` / `fosa:reset` / `fosa:stats` events, other tabs via `storage`); `reading.js` = post read when the end sentinel was seen and the tab was visible ≥ words / 450 wpm (15 s floor), once per translation group, then a note under the post; project clicks (`data-fosa-project`). `blog/show` sets `data-fosa-post`/`data-words` on published posts only.
+- **E5, lures:** `components/predatorLures.js` (one InstancedMesh, warning glints before a strike, flash, dark after eating); home and blog get `LURES` (one per 90 units at the view's edges); absence packs them closer (every 3 days away +1 per 90 units, max 3×).
+- **E6, life cycle:** `persist: true` on home/blog: the sim starts from the saved school and generation, room = 5 + posts read (max 10, 10 slots), saves on deaths/births/hatch/unload, restarts on reset. `systems/Hatchery.js` + `abyssStar.js` + `nestEggs.js`: dim → star → camera dive → eggs → hatch → rise; a star glimpse near every page's bottom; warmed up on load. `Ecosystem`: `alive`/`generation` options, `hatchProgress`, `lastStrike`; `hatchDelay` 6 → 8 s.
+- **E7, HUD:** `<x-fosa.hud />` (navbar button + panel with ×, mobile-menu `<details>`), `<x-fosa.stats>`; alive/room, fed %, generation, posts read, day/night, "start over" with confirmation, privacy link; opens only on the first visit. `resources/lang/{en,es}/fosa.php`, `.skl-fosa*` CSS.
+- **E9b, privacy policy:** text moved to `resources/lang/{en,es}/privacy.php` (English unchanged, Spanish new), new section `#fosa`, date 2026-12-19.
+- `Post::wordCount()`: words split by tags no longer glue together (`</p><p>`).
+- Tests: `fosa`, `fosaHud`, `fosaWorld` (Vitest), `FosaTest.php`, memory test "end of a cycle"; `world.test.js` now expects lures on home/blog.
+- Old plan items checked: the sitemap `short_open_tag` 500 did not reproduce (see plan); the submarine handle CSS item was obsolete (handle removed in `383ca72`).
+- Docs: architecture (Frontend → La Fosa, 3D tree, Ecosystem on the pages), ecosystem.md (status + "Built" notes), plan (E5, E6, E7, E9, E9b ticked; new E9c), development (tests), CLAUDE.md (code map, gotchas).
+
+### ✅ Works (verified)
+- `npm test`: 14 files, **160 passed** (jsdom prints a known "getContext not implemented" from the submarine halo; not a failure).
+- `npm run test:memory` specs with the preinstalled Chromium (temporary local config with `executablePath`, deleted afterwards): **9 passed**; GL objects and listeners back to 0 in every scenario, heap +0.33 to +1.09 MB; the new end-of-cycle run (all squids starved → hatch → rise, generation 2) creates no GPU objects.
+- `php artisan test` (own PHP 8.4 image + MariaDB 11.4, `testing` DB): **101 passed** (416 assertions). `artisan optimize` + `optimize:clear` OK. `npx vite build` OK.
+- Real app (`artisan serve`, 6 seeded posts en/es, 2 projects, built assets, headless Chromium + SwiftShader): the HUD opens on the first page and not on the second; live numbers (5/5, fed %); Spanish; reset confirmation hides "Start over"; the post note appears after the timer and the store holds the group; mobile menu section; Spanish privacy `#fosa`; × closes and focus returns to the toggle.
+- Harness screenshots of the whole end of a cycle in both themes (star and lures were retuned after the first shots: the star turned the light page peach and showed its square edge).
+
+### ❌ Broken / not working
+- Nothing known in the new work.
+
+### ❔ Not verified
+- The compose stack itself (`luane-app:dev`): this container had no compose project; I used my own PHP 8.4 image and a standalone MariaDB. The sitemap failure seen there before may still happen there.
+- Real phones and touch, Safari/Firefox, a real GPU: cost of 10 squids + plants + lures + the star (the E6 "performance test" before raising the cap).
+- Balance on real pages: how often a lure catches a squid and how long a cycle lasts for a real visitor (only forced in tests).
+- **The privacy text** (legal text in Luan's name) and the Spanish: Luan must review before it reaches `main`.
+- Screen readers (the HUD's `role="status"` regions and `<details>` were only checked in the DOM). Icons, Clarity, GTM and Bunny fonts were blocked by the sandbox, so screenshots show fallbacks.
+- Two tabs at once: last save wins (by reading the code, not tested; plan E9c).
+
+### Next
+- Luan: review `privacy.php` (en/es), try the HUD and a cycle end on a phone, say whether lures are too deadly (E0b).
+- E6b nests and points (the HUD has room for a points row), E12 newsletter at the hatch, E8 tutorial.
+
+---
+
 ## 2026-12-11 (2): lab, Space holds the jelly, W A S D move it
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: hold jelly on the space bar; while held, W A S D move the avatar.
