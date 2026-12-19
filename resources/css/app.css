@@ -622,8 +622,9 @@
             @apply border-skl-yellow;
         }
     }
+    /* Inside the fixed header: on short screens it scrolls itself, or its end would be out of reach. */
     .skl-fosa-panel {
-        @apply absolute right-0 top-full z-50 mt-3 w-80 rounded-xl border border-skl-white/15 bg-skl-black p-5 text-left text-skl-white-true shadow-xl shadow-black/40;
+        @apply absolute right-0 top-full z-50 mt-3 max-h-[calc(100vh-6rem)] w-80 overflow-y-auto overscroll-contain rounded-xl border border-skl-white/15 bg-skl-black p-5 text-left text-skl-white-true shadow-xl shadow-black/40;
     }
     .skl-fosa-head {
         @apply flex items-center justify-between gap-2;
