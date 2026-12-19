@@ -111,6 +111,20 @@ export function stubReducedMotion(matches = false) {
     return query;
 }
 
+/** A Storage double (Map-backed); `blocked` makes every call throw, like Safari private mode. */
+export function fakeStorage({ blocked = false } = {}) {
+    const map = new Map();
+    const guard = () => {
+        if (blocked) throw new DOMException('blocked', 'SecurityError');
+    };
+    return {
+        map,
+        getItem: (key) => (guard(), map.has(key) ? map.get(key) : null),
+        setItem: (key, value) => (guard(), void map.set(key, String(value))),
+        removeItem: (key) => (guard(), void map.delete(key)),
+    };
+}
+
 export function setScrollY(y) {
     Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
     window.dispatchEvent(new Event('scroll'));

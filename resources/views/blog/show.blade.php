@@ -38,7 +38,10 @@
 
 @section('content')
     @php($primaryCategory = $post->categories->first())
-    <article class="skl-article mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-8 lg:pt-16">
+    {{-- La Fosa (resources/js/fosa/reading.js): a published post counts as read
+         once its end is reached after words / 450 wpm of visible time. --}}
+    <article class="skl-article mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-8 lg:pt-16"
+        @if ($post->isPublished()) data-fosa-post="{{ $post->translation_group }}" data-words="{{ $post->wordCount() }}" @endif>
         <div class="skl-progress" aria-hidden="true"></div>
 
         @unless ($post->isPublished())
@@ -79,8 +82,11 @@
         <div class="skl-prose mt-10">
             {!! $post->body !!}
         </div>
+        <div data-fosa-end aria-hidden="true"></div>
 
         <footer class="mt-16 space-y-6 border-t skl-rule pt-8">
+            <p data-fosa-read-note data-text="{{ __('fosa.read.counted') }}" role="status" hidden
+                class="skl-fosa-read"></p>
             @if ($post->categories->isNotEmpty())
                 <div>
                     <h2 class="sr-only">{{ __('blog.categories') }}</h2>

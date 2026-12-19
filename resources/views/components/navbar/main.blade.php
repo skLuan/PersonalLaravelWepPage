@@ -42,6 +42,7 @@
                 </li>
             </ul>
             <div class="flex items-center space-x-4 ml-auto">
+                <x-fosa.hud />
                 <x-darkmode-button />
                 <x-language-switcher />
             </div>
@@ -130,8 +131,12 @@
                 </li>
             @endforeach
         </ul>
+        {{-- La Fosa: the visitor's school (resources/js/fosa/hud.js). --}}
+        <div class="skl-menu-item px-5 pt-8" style="--i: 3">
+            <x-fosa.hud variant="menu" />
+        </div>
         @if ($socialLinks->isNotEmpty())
-            <div class="skl-menu-item px-5 pb-10 pt-10" style="--i: 3">
+            <div class="skl-menu-item px-5 pb-10 pt-10" style="--i: 4">
                 <p id="mobile-social-heading" class="p-0 font-skl-titles text-xs font-medium uppercase tracking-[0.14em] text-skl-white/70">{{ __('messages.footer.follow_me') }}</p>
                 <ul class="mt-3 flex list-none flex-row flex-wrap gap-2 p-0" aria-labelledby="mobile-social-heading">
                     @foreach ($socialLinks as $link)

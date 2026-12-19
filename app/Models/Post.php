@@ -68,11 +68,18 @@ class Post extends Model
     }
 
     /** Minutes to read the body, at about 230 words per minute (at least 1). */
+    /** Words in the body (Spanish letters count as letters). */
+    public function wordCount(): int
+    {
+        // A space before each tag, so "</p><p>" doesn't glue two words into one.
+        $text = strip_tags(str_replace('<', ' <', (string) $this->body));
+
+        return str_word_count($text, 0, 'áéíóúüñÁÉÍÓÚÜÑ');
+    }
+
     public function readingMinutes(): int
     {
-        $words = str_word_count(strip_tags((string) $this->body), 0, 'áéíóúüñÁÉÍÓÚÜÑ');
-
-        return max(1, (int) ceil($words / 230));
+        return max(1, (int) ceil($this->wordCount() / 230));
     }
 
     /** Plain-text summary: the excerpt, or the start of the body. */

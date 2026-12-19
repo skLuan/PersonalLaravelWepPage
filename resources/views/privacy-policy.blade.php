@@ -1,112 +1,108 @@
 @php
-    $title = 'Privacy Policy';
+    $title = __('privacy.title');
+    $email = config('site.email');
+    $mail = '<a class="p-0" href="mailto:'.e($email).'">'.e($email).'</a>';
+    $external = fn (string $url, string $text) => '<a class="p-0" href="'.e($url).'" rel="noopener" target="_blank">'.e($text).'</a>';
 @endphp
 @extends('layouts.app', ['title' => $title])
 
+{{-- Text in resources/lang/{en,es}/privacy.php. The links are built here and
+     passed into the sentences, so {!! !!} only prints our own strings. --}}
 @section('content')
     {{-- [overflow-wrap:anywhere]: the long URLs below made the page wider than a phone --}}
     <section aria-labelledby="privacy-heading" class="m-2 mx-4 lg:w-8/12 lg:mx-auto [overflow-wrap:anywhere]">
-        <h1 id="privacy-heading">Privacy Policy</h1>
-        <p><time datetime="2025-09-04">Last updated: September 4, 2025</time></p>
+        <h1 id="privacy-heading">{{ $title }}</h1>
+        <p><time datetime="2026-12-19">{{ __('privacy.updated', ['date' => __('privacy.updated_date')]) }}</time></p>
 
         <article>
-            <h2 id="intro">Introduction</h2>
-            <p>This Privacy Policy explains how Luan Erazo ("I") collects, uses, and
-                shares information when you visit our website <a class="p-0" href="{{ url('/') }}">{{ url('/') }}</a>. As a web designer, I use analytics tools
-                to improve user interactions and experiment with these tools in a safe environment. I am committed to
-                protecting your privacy and being transparent about my practices.</p>
+            <h2 id="intro">{{ __('privacy.intro.heading') }}</h2>
+            <p>{!! __('privacy.intro.body', ['site' => '<a class="p-0" href="'.e(url('/')).'">'.e(url('/')).'</a>']) !!}</p>
         </article>
 
         <article>
-            <h2 id="info-collected">Information I Collect</h2>
-            <p>I collect information automatically through third-party analytics services when you visit my site. This
-                includes:</p>
+            <h2 id="info-collected">{{ __('privacy.collected.heading') }}</h2>
+            <p>{{ __('privacy.collected.lead') }}</p>
             <ul>
-                <li>Behavioral metrics, such as page views, clicks, scrolls, and session duration.</li>
-                <li>Device and browser information, such as IP address, browser type, operating system, and approximate
-                    location.</li>
-                <li>Interaction data, including heatmaps and session replays (recordings of user actions without capturing
-                    sensitive inputs like passwords).</li>
+                <li>{{ __('privacy.collected.behavior') }}</li>
+                <li>{{ __('privacy.collected.device') }}</li>
+                <li>{{ __('privacy.collected.interaction') }}</li>
             </ul>
-            <p>We do not collect personal information through forms or accounts on this site unless explicitly stated
-                otherwise.</p>
+            <p>{{ __('privacy.collected.no_forms') }}</p>
         </article>
 
         <article>
-            <h2 id="info-use">How We Use Your Information</h2>
-            <p>We use the collected data to:</p>
+            <h2 id="info-use">{{ __('privacy.use.heading') }}</h2>
+            <p>{{ __('privacy.use.lead') }}</p>
             <ul>
-                <li>Analyze and improve user interactions on our website.</li>
-                <li>Optimize site performance and design.</li>
-                <li>Experiment with analytics tools in a controlled, safe environment.</li>
+                <li>{{ __('privacy.use.improve') }}</li>
+                <li>{{ __('privacy.use.optimize') }}</li>
+                <li>{{ __('privacy.use.experiment') }}</li>
             </ul>
-            <p>We do not use this data for advertising, marketing products/services, or any commercial purposes beyond site
-                improvement.</p>
+            <p>{{ __('privacy.use.no_ads') }}</p>
         </article>
 
         <article>
-            <h2 id="cookies">Cookies and Tracking Technologies</h2>
-            <p>Our site uses first- and third-party cookies and similar tracking technologies (e.g., pixels, scripts) to
-                collect usage data. These help us understand site popularity and user behavior. You can manage cookies
-                through your browser settings, but disabling them may affect site functionality.</p>
+            <h2 id="cookies">{{ __('privacy.cookies.heading') }}</h2>
+            <p>{{ __('privacy.cookies.body') }}</p>
         </article>
 
+        {{-- La Fosa's localStorage (resources/js/fosa/progress.js); the HUD links here. --}}
         <article>
-            <h2 id="third-party">Third-Party Services</h2>
-            <p>We partner with third-party providers to analyze website usage. These services may collect and process data
-                on our behalf, and their practices are governed by their own privacy policies.</p>
-
-            <h3 id="clarity">Microsoft Clarity</h3>
-            <p>We partner with Microsoft Clarity to capture how you use and interact with our website through behavioral
-                metrics, heatmaps, and session replays to improve user interactions and experiment with the tool. Data is
-                captured using first- and third-party cookies and other tracking technologies. For more information about
-                how Microsoft collects and uses your data, visit the <a class="p-0"
-                    href="https://privacy.microsoft.com/en-us/privacystatement" rel="noopener" target="_blank">Microsoft
-                    Privacy Statement</a>.</p>
-
-            <h3 id="analytics">Google Analytics</h3>
-            <p>We use Google Analytics, a web analytics service provided by Google, to collect and analyze information about
-                how users interact with our website. Google Analytics uses cookies to collect data such as the number of
-                users, session statistics, approximate geolocation, and browser information. This data helps us understand
-                website usage trends and improve our site. For more details on how Google Analytics collects and processes
-                data, please refer to Google's Privacy Policy at <a class="p-0" href="https://policies.google.com/privacy"
-                    rel="noopener" target="_blank">https://policies.google.com/privacy</a>. You can opt out of Google
-                Analytics tracking by installing the Google Analytics Opt-out Browser Add-on, available at <a class="p-0"
-                    href="https://tools.google.com/dlpage/gaoptout" rel="noopener"
-                    target="_blank">https://tools.google.com/dlpage/gaoptout</a>.</p>
-        </article>
-
-        <article>
-            <h2 id="sharing">Sharing Your Information</h2>
-            <p>We do not sell your data. We share information only with the third-party providers mentioned above (Microsoft
-                and Google) for the purposes described. These providers may store data on servers outside your country,
-                subject to their privacy practices.</p>
-        </article>
-
-        <article>
-            <h2 id="rights">Your Rights and Choices</h2>
-            <p>Depending on your location, you may have rights to access, correct, or delete your data. To exercise these
-                rights or opt out of tracking, contact me at <a class="p-0" href="mailto:{{ config('site.email') }}">{{ config('site.email') }}</a>. You can also:</p>
+            <h2 id="fosa">{{ __('privacy.device.heading') }}</h2>
+            <p>{{ __('privacy.device.lead') }}</p>
             <ul>
-                <li>Opt out of Google Analytics as described above.</li>
-                <li>For Microsoft Clarity, refer to the Microsoft Privacy Statement for options.</li>
+                <li>{{ __('privacy.device.read') }}</li>
+                <li>{{ __('privacy.device.school') }}</li>
+                <li>{{ __('privacy.device.visits') }}</li>
+                <li>{{ __('privacy.device.subscribed') }}</li>
+            </ul>
+            <p>{{ __('privacy.device.not_sent') }}</p>
+            <p>{{ __('privacy.device.reset') }}</p>
+            <p>{{ __('privacy.device.other') }}</p>
+        </article>
+
+        <article>
+            <h2 id="third-party">{{ __('privacy.third.heading') }}</h2>
+            <p>{{ __('privacy.third.body') }}</p>
+
+            <h3 id="clarity">{{ __('privacy.clarity.heading') }}</h3>
+            <p>{!! __('privacy.clarity.body', ['link' => $external('https://privacy.microsoft.com/en-us/privacystatement', __('privacy.clarity.link'))]) !!}</p>
+
+            <h3 id="analytics">{{ __('privacy.analytics.heading') }}</h3>
+            <p>{!! __('privacy.analytics.body', [
+                'policy' => $external('https://policies.google.com/privacy', 'https://policies.google.com/privacy'),
+                'optout' => $external('https://tools.google.com/dlpage/gaoptout', 'https://tools.google.com/dlpage/gaoptout'),
+            ]) !!}</p>
+        </article>
+
+        <article>
+            <h2 id="sharing">{{ __('privacy.sharing.heading') }}</h2>
+            <p>{{ __('privacy.sharing.body') }}</p>
+        </article>
+
+        <article>
+            <h2 id="rights">{{ __('privacy.rights.heading') }}</h2>
+            <p>{!! __('privacy.rights.lead', ['email' => $mail]) !!}</p>
+            <ul>
+                <li>{{ __('privacy.rights.analytics') }}</li>
+                <li>{{ __('privacy.rights.clarity') }}</li>
+                <li>{{ __('privacy.rights.fosa') }}</li>
             </ul>
         </article>
 
         <article>
-            <h2 id="security">Security</h2>
-            <p>We take reasonable measures to protect data, but no method is 100% secure. We encourage you to use caution
-                when sharing information online.</p>
+            <h2 id="security">{{ __('privacy.security.heading') }}</h2>
+            <p>{{ __('privacy.security.body') }}</p>
         </article>
 
         <article>
-            <h2 id="changes">Changes to This Policy</h2>
-            <p>We may update this policy periodically. Changes will be posted here with the updated date.</p>
+            <h2 id="changes">{{ __('privacy.changes.heading') }}</h2>
+            <p>{{ __('privacy.changes.body') }}</p>
         </article>
 
         <article>
-            <h2 id="contact">Contact Me</h2>
-            <p>If you have questions, contact me at <a class="p-0" href="mailto:{{ config('site.email') }}">{{ config('site.email') }}</a>.</p>
+            <h2 id="contact">{{ __('privacy.contact.heading') }}</h2>
+            <p>{!! __('privacy.contact.body', ['email' => $mail]) !!}</p>
         </article>
     </section>
 @endsection

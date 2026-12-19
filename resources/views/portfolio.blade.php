@@ -71,7 +71,7 @@
                 <ol class="skl-projects mt-10 list-none border-t skl-rule p-0 lg:mt-14" data-project-list>
                     @foreach ($projects as $project)
                         <li class="skl-project" data-ping data-skills="{{ $project->skills->pluck('id')->join(' ') }}">
-                            <a href="{{ $project->site_url }}" target="_blank" rel="noopener" class="skl-project-link">
+                            <a href="{{ $project->site_url }}" target="_blank" rel="noopener" class="skl-project-link" data-fosa-project="{{ $project->slug }}">
                                 <span class="skl-project-index" aria-hidden="true">{{ sprintf('%02d', $loop->iteration) }}</span>
                                 <div class="skl-project-head">
                                     <h3 class="skl-project-title">{{ trim($project->title) }}</h3>

@@ -583,3 +583,152 @@
         }
     }
 }
+
+/*
+ * La Fosa (components/fosa/hud.blade.php, js/fosa/hud.js): the visitor's
+ * school, in the always-dark headers (a panel on desktop, a section of the
+ * mobile menu), and the "counted as read" line at the end of a post.
+ */
+@layer components {
+    /* The script hides and shows parts with the hidden attribute: it must win over the display classes below. */
+    .skl-fosa[hidden],
+    .skl-fosa [hidden] {
+        display: none !important;
+    }
+    .skl-fosa-glyph {
+        @apply h-5 w-5 shrink-0;
+    }
+    .skl-fosa-toggle {
+        @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-skl-white/30 px-2.5 text-skl-yellow;
+        transition: background-color 180ms var(--skl-ease), color 180ms var(--skl-ease), border-color 180ms var(--skl-ease);
+    }
+    .skl-fosa-toggle:focus-visible,
+    .skl-fosa-summary:focus-visible,
+    .skl-fosa-action:focus-visible,
+    .skl-fosa-privacy:focus-visible {
+        @apply outline outline-2 outline-offset-2 outline-skl-yellow;
+    }
+    .skl-fosa-toggle[aria-expanded="true"] {
+        @apply border-skl-yellow bg-skl-yellow text-skl-black;
+    }
+    .skl-fosa-count {
+        @apply font-skl-titles text-sm font-semibold tabular-nums text-skl-white-true;
+    }
+    .skl-fosa-toggle[aria-expanded="true"] .skl-fosa-count {
+        @apply text-skl-black;
+    }
+    @media (hover: hover) {
+        .skl-fosa-toggle:not([aria-expanded="true"]):hover {
+            @apply border-skl-yellow;
+        }
+    }
+    .skl-fosa-panel {
+        @apply absolute right-0 top-full z-50 mt-3 w-80 rounded-xl border border-skl-white/15 bg-skl-black p-5 text-left text-skl-white-true shadow-xl shadow-black/40;
+    }
+    .skl-fosa-head {
+        @apply flex items-center justify-between gap-2;
+    }
+    .skl-fosa-title {
+        @apply flex items-center gap-2 p-0 font-skl-titles text-sm font-semibold uppercase tracking-[0.14em] text-skl-yellow;
+    }
+    .skl-fosa-close {
+        @apply -mr-2 -mt-1 flex h-9 w-9 items-center justify-center rounded-full text-skl-white/70 hover:text-skl-yellow focus:text-skl-yellow;
+    }
+    .skl-fosa-close:focus-visible {
+        @apply outline outline-2 outline-offset-0 outline-skl-yellow;
+    }
+    .skl-fosa-body {
+        @apply mt-3 space-y-4 font-skl-nunito text-sm text-skl-white-true;
+    }
+    .skl-fosa-intro,
+    .skl-fosa-note,
+    .skl-fosa-confirm p {
+        @apply p-0 text-sm leading-relaxed tracking-normal text-skl-white/80;
+    }
+    .skl-fosa.is-ending .skl-fosa-note {
+        @apply text-skl-yellow;
+    }
+    .skl-fosa-stats > div {
+        @apply flex items-baseline justify-between gap-4 border-b border-skl-white/10 py-1.5;
+    }
+    .skl-fosa-stats dt {
+        @apply font-skl-titles text-xs uppercase tracking-[0.12em] text-skl-white/70;
+    }
+    .skl-fosa-stats dd {
+        @apply flex items-center gap-2 font-skl-titles text-base font-semibold tabular-nums text-skl-white-true;
+    }
+    .skl-fosa-of {
+        @apply font-normal text-skl-white/60;
+    }
+    .skl-fosa-meter {
+        @apply inline-block h-1.5 w-20 overflow-hidden rounded-full bg-skl-white/15;
+    }
+    .skl-fosa-meter > span {
+        @apply block h-full rounded-full bg-skl-yellow;
+        transition: width 400ms var(--skl-ease);
+    }
+    .skl-fosa-action {
+        @apply inline-flex min-h-[36px] items-center rounded-full border border-skl-white/35 px-3.5 font-skl-titles text-xs font-semibold uppercase tracking-[0.1em] text-skl-white-true;
+        transition: background-color 180ms var(--skl-ease), color 180ms var(--skl-ease), border-color 180ms var(--skl-ease);
+    }
+    .skl-fosa-danger {
+        @apply border-skl-pink bg-skl-pink;
+    }
+    @media (hover: hover) {
+        .skl-fosa-action:hover {
+            @apply border-skl-yellow text-skl-yellow;
+        }
+        .skl-fosa-danger:hover {
+            @apply bg-transparent text-skl-white-true;
+        }
+    }
+    .skl-fosa-actions {
+        @apply mt-3 flex flex-wrap gap-2;
+    }
+    /* Live regions stay rendered (empty = no height): hiding them would mute the announcement. */
+    .skl-fosa-status {
+        @apply p-0 text-sm tracking-normal text-skl-yellow;
+    }
+    .skl-fosa-privacy {
+        @apply inline-block p-0 text-xs tracking-normal text-skl-white/70 underline decoration-skl-white/40 underline-offset-4 hover:text-skl-yellow focus:text-skl-yellow focus:ring-0;
+    }
+
+    /* Mobile menu: a collapsible section. */
+    .skl-fosa-menu {
+        @apply rounded-xl border border-skl-white/15;
+    }
+    .skl-fosa-summary {
+        @apply flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-lg font-semibold text-skl-yellow;
+    }
+    .skl-fosa-summary::-webkit-details-marker {
+        display: none;
+    }
+    .skl-fosa-summary .skl-fosa-count {
+        @apply ml-auto text-base;
+    }
+    .skl-fosa-summary::after {
+        content: "";
+        @apply h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-skl-white/60;
+        transition: transform 240ms var(--skl-ease);
+    }
+    .skl-fosa-menu[open] > .skl-fosa-summary::after {
+        @apply -rotate-[135deg];
+    }
+    .skl-fosa-menu .skl-fosa-body {
+        @apply mt-0 px-4 pb-4;
+    }
+
+    /* End of a post: "counted as read". */
+    .skl-fosa-read {
+        @apply border-l-2 border-skl-pink p-0 pl-3 font-skl-titles text-sm tracking-normal text-skl-black dark:border-skl-yellow dark:text-skl-white;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .skl-fosa-toggle,
+        .skl-fosa-action,
+        .skl-fosa-meter > span,
+        .skl-fosa-summary::after {
+            transition: none;
+        }
+    }
+}

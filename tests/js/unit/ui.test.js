@@ -15,6 +15,7 @@ describe('importing the global UI modules', () => {
         await expect(import('../../../resources/js/darkMode_button.js')).resolves.toBeDefined();
         await expect(import('../../../resources/js/menu_buton.js')).resolves.toBeDefined();
         await expect(import('../../../resources/js/projectFilter.js')).resolves.toBeDefined();
+        await expect(import('../../../resources/js/fosa/index.js')).resolves.toBeDefined();
     });
 });
 
