@@ -1,20 +1,27 @@
 name: Tests
 
-# Runs on PRs and on pushes to develop branches. Pushes to main don't trigger it
-# directly: deploy.yml calls this workflow first, so main is tested once.
+# Runs on pull requests into main (opened, new pushes, reopened), by hand
+# (Run workflow, any branch) and from deploy.yml. Pushing a branch runs
+# nothing. The deploy skips it when the pushed commit comes from a merged PR
+# whose last commit already passed here (see the pr-check job in deploy.yml).
 #
 # Same stack as the dev container and Hostinger: PHP 8.4 + MariaDB 11.4.
 # MariaDB, not SQLite: the old laravel_fulltext migration uses FULLTEXT indexes.
 
 on:
-  push:
-    branches: ['develop/**']
   pull_request:
+    branches: [main]
   workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to the same PR cancels the run still going for the old commit.
+# Deploy and manual runs get their own group (run_id), so nothing cancels them.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   tests:

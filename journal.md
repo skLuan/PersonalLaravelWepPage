@@ -29,6 +29,29 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-21: CI tests on PRs into main, not repeated on deploy
+
+**Branch:** `claude/actions-tests-main-only-a3169d` · **Goal:** Luan: save Actions minutes. Pushing branches runs nothing; a PR into `main` runs the tests; merging that PR must not run them again.
+
+### Done
+- `tests.yml`: triggers are `pull_request` (branches `[main]`), `workflow_call`, `workflow_dispatch` (removed `push: develop/**` and PRs into other branches). `concurrency` per PR number cancels the run for an older commit of the same PR.
+- `deploy.yml`: new `pr-check` job. On `push`, it asks the API for the merged PR into `main` behind `github.sha` (`commits/{sha}/pulls`) and for a successful `pull_request` run of `tests.yml` on that PR's head SHA. If found, `tests` is skipped; otherwise it runs. `deploy` accepts `tests` = success or skipped. Permissions: `pull-requests: read`, `actions: read`.
+- Docs: `docs/development.md` (Deployment → Tests), `docs/architecture.md`, `docs/plan.md` (#15), `CLAUDE.md` (Deploy gotcha).
+
+### ✅ Works (verified)
+- Both workflows parse as YAML (js-yaml).
+- `pr-check` script run locally with `gh` against the real repo: merge commit of PR #14 (`994aa0d`) → `tested=true`; direct push `c84ae73` → `false`; `workflow_dispatch` → `false`. PR #10's head only has a manual run → 0 passing PR runs → tests would run.
+- Found and fixed while testing: if `head` came back empty, `head_sha=` matched every run (fail-open). It now needs a 40-char SHA and no longer uses `jq`.
+
+### ❔ Not verified
+- Not run on GitHub yet: the skip path, `needs.tests.result == 'skipped'` letting `deploy` run, and the PR concurrency cancel. First real check is the PR for this branch and its merge.
+- Assumption: `commits/{sha}/pulls` returns the PR right after the merge for squash and rebase merges too (checked only for a merge commit). If not, the deploy just runs the tests.
+
+### ❌ Known trade-off
+- The PR run tests the PR merged with `main` as it was then. If `main` moved before merging, that exact result is not re-tested. Branch protection "Require branches to be up to date" would close this.
+
+---
+
 ## 2026-12-20 (3): Project Cow, pause button and menu
 
 **Branch:** `claude/project-cow-game-22bf7d` · **Goal:** Luan (screenshot with the bottom-right corner circled): a button to pause the game, options, a way back to the home and the rest; use the space to explain the game a little.
