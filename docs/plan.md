@@ -159,6 +159,19 @@ Design and rules in [ecosystem.md](ecosystem.md). **Rule for every item: the vis
 - [ ] **E13b. Sound**: ambient sound, off by default. Later.
 - [ ] **E14. v2 collective reef**: anonymous aggregated counters on the server (reads per post, subscribers), rate-limited.
 
+## Phase 2c: Games on the engine
+
+Design and checklist in [games.md](games.md).
+
+- [x] **G0. Engine hooks for games**: lazy game chunks (`games` + `resolveLevel()` in `levels/index.js`), `config.submarine` / `config.lightShafts`, `Level.placeCamera()`, `World.allowMotion()` (reduced-motion opt-in). Done 2026-12-20.
+- [x] **G1. Project Cow prototype** (`/{locale}/project-cow`): grazing cows, poop as UFO energy, noise scares cows, held click/finger/Space beam abducts. Unit + memory tests, page test. Done 2026-12-20.
+- [x] **G4a. Project Cow showable** (A0 in [project-cow.md](project-cow.md)): full-viewport frame without site chrome (`layouts/game`, 4 px margin, no scroll), synthesised sound (hum = noise, beam, one-shots, `M` mutes), energy on the UFO's lights, `/cow` short link, ADRs 0001–0007 in [adr/](adr/README.md). Done 2026-12-20; ships unlisted on merge to `main`.
+- [ ] **G2. Project Cow feel**: Luan plays it and tunes `COW_CONFIG` (speeds, noise radius, lift time, energy costs). Ideas: a goal or timer per round, a mooing cow that warns the others, fences/trees for cover. Roadmap A1–C (weight, fuel, altitude, upgrades) in [project-cow.md](project-cow.md) → Roadmap.
+- [x] **G5. Game menu**: `[data-cow-ui]` overlay: start screen (story + how to play), pause button bottom-right / Esc / P / leaving the tab, score, new round, sound, back to the site, language; `World.hold()` (ADR 0008). Done 2026-12-20.
+- [ ] **G6. Settings**: volume slider, control hints per device (touch vs keyboard), maybe a best score in `localStorage` (ADR 0005).
+- [ ] **G3. Saving**: decide what a game keeps (best score in `localStorage` first; a generic `games` / `game_scores` schema only if there is a shared leaderboard, see games.md → Saving). Privacy policy line with E9b.
+- [ ] **G4. Publish a game**: drop `noindex`, add it to the sitemap and a link (portfolio or nav) once it's finished.
+
 ## Phase 3: Content and operations
 
 - [ ] **Tests**: feature tests for the public pages (home, portfolio, blog index, privacy) in both locales, project CRUD authorization, and the locale switcher.

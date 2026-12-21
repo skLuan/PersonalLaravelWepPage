@@ -22,15 +22,16 @@ async function open(page, level) {
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 20_000 });
     await page.waitForTimeout(1500); // let shaders compile and the school settle
     // The squid model (and its texture) must really be loaded, not the cone fallback.
+    // Games (Project Cow) have no squids.
     const squid = await page.evaluate(() => {
-        const mesh = window.__3d.world.level.vehicles[0]._renderComponent;
-        return { geometry: mesh.geometry.type, textured: Boolean(mesh.material.map) };
+        const mesh = window.__3d.world.level.vehicles[0]?._renderComponent;
+        return mesh ? { geometry: mesh.geometry.type, textured: Boolean(mesh.material.map) } : null;
     });
-    expect(squid).toEqual({ geometry: 'BufferGeometry', textured: true });
+    if (level !== 'cow') expect(squid).toEqual({ geometry: 'BufferGeometry', textured: true });
     return { cdp, errors };
 }
 
-for (const level of ['portfolio', 'blog', 'home', 'lab']) {
+for (const level of ['portfolio', 'blog', 'home', 'lab', 'cow']) {
     test(`${level}: steady state with scroll and resize`, async ({ page }) => {
         const { cdp, errors } = await open(page, level);
         const before = await measure(page, cdp);

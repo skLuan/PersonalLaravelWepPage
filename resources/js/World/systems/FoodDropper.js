@@ -41,6 +41,8 @@ class FoodDropper {
         this.root.name = "food";
         /** @type {{ mesh: Mesh, position: import('three').Vector3, age: number, fading: number | null }[]} */
         this.pellets = [];
+        /** Paused: no drops (a level without the submarine). */
+        this.paused = false;
         // The first pellet drops on the first tick (then every `interval`), so
         // its geometry reaches the GPU right away, not mid-session.
         this.elapsed = this.config.interval;
@@ -55,8 +57,14 @@ class FoodDropper {
         return this.pellets.filter((pellet) => pellet.fading === null);
     }
 
+    /** Stop (and clear) or resume dropping. */
+    setPaused(paused) {
+        if (paused && !this.paused) this.clear();
+        this.paused = paused;
+    }
+
     tick(delta) {
-        if (delta <= 0) return;
+        if (delta <= 0 || this.paused) return;
         const { interval, sinkSpeed, floorY, lifetime, fade } = this.config;
 
         if (interval > 0) {
