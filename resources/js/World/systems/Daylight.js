@@ -36,6 +36,7 @@ class Daylight {
         this.doc = doc;
         this.onChange = onChange;
         this.enabled = true;
+        this.shaftsEnabled = true;
         this.time = 0;
         this.shafts = createLightShafts();
         this.root = this.shafts.group;
@@ -62,9 +63,13 @@ class Daylight {
         return this.current.glow;
     }
 
-    /** A level opted in or out (config.dayNight). Applies at once. */
-    setEnabled(enabled) {
+    /**
+     * A level opted in or out (config.dayNight), with or without the
+     * underwater shafts (config.lightShafts). Applies at once.
+     */
+    setEnabled(enabled, { shafts = true } = {}) {
         this.enabled = enabled;
+        this.shaftsEnabled = shafts;
         this.current = { ...this.#goal() };
         this.#apply();
     }
@@ -97,7 +102,8 @@ class Daylight {
 
     #goal() {
         if (!this.enabled) return { ...LIGHTING.day, shafts: 0 };
-        return this.dark ? LIGHTING.night : LIGHTING.day;
+        const goal = this.dark ? LIGHTING.night : LIGHTING.day;
+        return this.shaftsEnabled ? goal : { ...goal, shafts: 0 };
     }
 
     #apply() {

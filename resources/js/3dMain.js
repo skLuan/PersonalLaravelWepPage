@@ -21,7 +21,7 @@ async function boot() {
     if (!container) return null;
 
     await whenIdle();
-    const [{ World }, { levelFor }] = await Promise.all([
+    const [{ World }, { resolveLevel }] = await Promise.all([
         import("./World/World.js"),
         import("./World/levels/index.js"),
     ]);
@@ -32,7 +32,7 @@ async function boot() {
         debug: new URLSearchParams(window.location.search).has("debug3d"),
         food: Number.isFinite(interval) ? { interval } : {},
     });
-    await world.loadLevel(levelFor({ id: container.dataset.level, pathname: window.location.pathname }));
+    await world.loadLevel(await resolveLevel({ id: container.dataset.level, pathname: window.location.pathname }));
     world.start();
     return world;
 }
