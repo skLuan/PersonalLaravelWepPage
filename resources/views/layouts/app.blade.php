@@ -10,20 +10,7 @@
     <x-seo :title="$title ?? null" :description="$description ?? null" :canonical="$canonical ?? null"
         :alternates="$alternates ?? null" :image="$image ?? null" :type="$ogType ?? 'website'" :robots="$robots ?? null" :schema="$schema ?? null" />
 
-    <script>
-        // Apply the theme before paint (keep in sync with resources/js/darkMode_button.js).
-        // localStorage.theme: "dark" | "light" = chosen; "system" (Filament admin) = the OS;
-        // missing = auto: the local hour at entry, 06:00-18:00 day (light), else night (dark).
-        (function () {
-            var html = document.documentElement, theme = null, hour = new Date().getHours();
-            try { theme = localStorage.getItem("theme"); } catch (e) {}
-            html.dataset.daytime = hour >= 6 && hour < 18 ? "day" : "night";
-            var dark = theme === "dark" || (theme !== "light" && (theme === "system"
-                ? window.matchMedia("(prefers-color-scheme: dark)").matches
-                : html.dataset.daytime === "night"));
-            html.classList.toggle("dark", dark);
-        })();
-    </script>
+    @include('partials.theme-script')
 
 
     <!-- Fonts -->
@@ -36,34 +23,10 @@
         rel="stylesheet">
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if (request()->routeIs('home', 'portfolio*', 'blog.*', 'lab'))
+    @if (request()->routeIs('home', 'portfolio*', 'blog.*', 'lab', 'games.*'))
         @vite(['resources/js/3dMain.js'])
     @endif
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ config('services.google.tag_id') }}"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-
-        function gtag() {
-            dataLayer.push(arguments);
-        }
-        gtag('js', new Date());
-
-        gtag('config', '{{ config('services.google.tag_id') }}');
-    </script>
-    <!-- clarity tag -->
-    <script type="text/javascript">
-        (function(c, l, a, r, i, t, y) {
-            c[a] = c[a] || function() {
-                (c[a].q = c[a].q || []).push(arguments)
-            };
-            t = l.createElement(r);
-            t.async = 1;
-            t.src = "https://www.clarity.ms/tag/" + i;
-            y = l.getElementsByTagName(r)[0];
-            y.parentNode.insertBefore(t, y);
-        })(window, document, "clarity", "script", "t5bhdus54g");
-    </script>
+    @include('partials.analytics')
 
 </head>
 

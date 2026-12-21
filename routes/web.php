@@ -73,10 +73,17 @@ Route::prefix('{locale}')
 
         // Ecosystem lab (docs/ecosystem.md): the simulation with its calibration panel. noindex.
         Route::view('/lab', 'lab')->name('lab');
+
+        // Games on the 3D engine (docs/games.md). They save nothing yet. noindex while prototypes.
+        Route::view('/project-cow', 'games.project-cow')->name('games.cow');
+        Route::get('/cow', fn () => redirect()->route('games.cow'));
     });
 
 Route::middleware(['setlocale'])->group(function () {
     Route::redirect('/home', '/');
+
+    // Short link to Project Cow (docs/adr/0007), in the visitor's language.
+    Route::get('/cow', fn () => redirect()->route('games.cow'))->name('games.cow.short');
 
     // Unprefixed blog URLs (old binshops links). Posts and categories go to their
     // own language (301); list pages go to the visitor's language (302).

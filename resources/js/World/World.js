@@ -100,6 +100,8 @@ class World {
         document.addEventListener("visibilitychange", () => this.#syncLoop(), { signal });
 
         this.motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
+        /** The visitor chose to animate anyway (a game's "play" button). */
+        this.motionAllowed = false;
         this.motionQuery?.addEventListener?.("change", () => this.#syncLoop(), { signal });
 
         if (debug) this.#enableDebug(signal);
@@ -111,6 +113,12 @@ class World {
 
     get reducedMotion() {
         return Boolean(this.motionQuery?.matches);
+    }
+
+    /** Animate even with reduced motion: only on the visitor's explicit request (a game). */
+    allowMotion() {
+        this.motionAllowed = true;
+        this.#syncLoop();
     }
 
     /**
@@ -127,8 +135,11 @@ class World {
         }
         this.level = level;
         this.loop.updatables = [this.pointer, this.avatar, level, this.submarine, this.food, this.daylight];
-        this.daylight.setEnabled(level.config.dayNight !== false);
+        this.daylight.setEnabled(level.config.dayNight !== false, { shafts: level.config.lightShafts !== false });
         this.avatar.setEnabled(level.config.avatar !== false);
+        const submarine = level.config.submarine !== false;
+        this.submarineMesh.visible = submarine;
+        this.food.setPaused(!submarine);
 
         const { height } = level.config.camera;
         this.camera.position.set(0, height, 0);
@@ -139,8 +150,8 @@ class World {
         this.pointer.park();
         this.avatar.snap();
         // Warm-up: draw the world's optional parts once even where they are hidden
-        // (avatar off, night), so their GPU objects exist from the first frame.
-        const optional = [this.avatar.root, this.daylight.root];
+        // (avatar off, night, no submarine), so their GPU objects exist from the first frame.
+        const optional = [this.avatar.root, this.daylight.root, this.submarineMesh];
         const shown = optional.map((object) => object.visible);
         optional.forEach((object) => (object.visible = true));
         this.loop.render();
@@ -192,7 +203,7 @@ class World {
 
     /** Animate only while started, visible, and motion is allowed. */
     #syncLoop() {
-        const animate = this.running && !this.disposed && document.visibilityState !== "hidden" && !this.reducedMotion;
+        const animate = this.running && !this.disposed && document.visibilityState !== "hidden" && (!this.reducedMotion || this.motionAllowed);
         if (animate) {
             this.loop.start();
         } else {
@@ -205,7 +216,7 @@ class World {
         const scrollY = window.scrollY || 0;
         const level = this.level;
         if (!level) return;
-        this.camera.position.z = scrollY * level.config.camera.scrollFactor;
+        level.placeCamera(this.camera, scrollY);
         level.onScroll?.(scrollY);
         // Camera moved: keep the pointer target under the cursor when the loop is idle.
         if (!this.loop.running) this.pointer.tick();

@@ -15,7 +15,7 @@ Laravel (web middleware) ──► SetLocale (URL prefix → switcher cookie →
   └── closure (privacy-policy)
   │
   ▼
-Blade: layouts/app ─ navbar ─ @yield('content') ─ footer
+Blade: layouts/app ─ navbar ─ @yield('content') ─ footer      (games: layouts/game ─ framed canvas only)
   │      ├─ @vite app.css + app.js            (every page)
   │      └─ @vite 3dMain.js                    (routes portfolio* / blog.*)
   ▼
@@ -39,6 +39,8 @@ Source: `routes/web.php`, `routes/auth.php`, plus routes registered by packages.
 | `/admin/*` | Filament | Login at `/admin/login`. `User::canAccessPanel()` = `is_admin`. Resources: posts, categories, projects (route key `slug`), skills. |
 | `/{locale}/privacy-policy` | closure | Plus redirects from `/privacy`, `/pp`, `/policy`, and several typo URLs (to `/privacy-policy`, then the fallback adds the locale). |
 | `/{locale}/lab` (`lab`) | `Route::view` → `lab` | The ecosystem lab with its calibration panel, in every environment (since 2026-12-09). A demo: nothing is saved (a reload resets the rules). `noindex,nofollow`, not in the sitemap. |
+| `/{locale}/project-cow` (`games.cow`) | `Route::view` → `games.project-cow` (layout `layouts/game`: full-viewport frame, no navbar/footer) | Project Cow, a game on the 3D engine ([project-cow.md](project-cow.md), [games.md](games.md)). Saves only the mute choice (`localStorage`). `noindex,nofollow`, not in the sitemap. |
+| `/cow` (`games.cow.short`), `/{locale}/cow` | closures → `redirect()->route('games.cow')` | Short link to Project Cow in the visitor's language (302). |
 | `/robots.txt`, `/sitemap.xml` | `SeoController` | Generated (the static `public/robots.txt` was deleted). The sitemap lists the static pages and blog index per locale, published posts and categories, with `xhtml:link` hreflang alternates. `<head>` tags come from `<x-seo>` (`app/View/Components/Seo.php`); pages override description/canonical/alternates/image/`ogType`/robots through `@extends('layouts.app', [...])`. It also emits one JSON-LD `@graph` (WebSite + Person from `config/site.php` + the page nodes; pages pass `schema` to replace the default `WebPage`). |
 | `/locale/{locale}` | closure | Saves the choice in a forever cookie `locale` (the only thing that changes the preferred language) and redirects to the previous path with the new prefix. If that path has no localized route (`/projects`, `/login`), it redirects to the path unchanged. |
 | `/login`, `/forgot-password`, `/reset-password/*`, `/verify-email/*`, … | Breeze (`routes/auth.php`) | The only auth stack (laravel/ui was removed 2026-11-25). **No `/register`**: create users with `php artisan user:create`. After login → `/admin`. There is no Breeze `/dashboard` or `/profile` (removed 2026-11-30); the account page is Filament's `/admin/profile`. |
@@ -117,7 +119,9 @@ World/
 │   ├── HomeLevel.js BlogLevel.js      config only (colors, waypoints, speed)
 │   ├── PortfolioLevel.js              "Ping": abyss field + sonar + depth driver (see Portfolio level)
 │   ├── LabLevel.js                    the ecosystem lab (/lab): the sim (+ predators) on 10 squid slots + debug layer (panel, log, labels, dots)
-│   └── index.js                       registry { id → Level } + levelFor({ id, pathname })
+│   └── index.js                       registry { id → Level } + levelFor({ id, pathname }); games { id → { path, load } } + resolveLevel() (async, lazy chunks)
+├── games/                             games on the engine, one folder + one JS chunk each (docs/games.md)
+│   └── cow/                           Project Cow: CowGame.js (rules, no three.js), meshes.js, audio.js (Web Audio), CowLevel.js
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
 │   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place

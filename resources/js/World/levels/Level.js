@@ -24,8 +24,12 @@ class Level {
         pathColor: "#ffffff",
         /** Follow the page's day/night (systems/Daylight.js): shafts by day, glowing squids by night. */
         dayNight: true,
+        /** With dayNight: the underwater light shafts by day (systems/Daylight.js). */
+        lightShafts: true,
         /** Show the visitor's comb jelly (systems/Avatar.js); the school gathers around it. */
         avatar: true,
+        /** Show the World's patrolling submarine and its food (false: hidden, no pellets). */
+        submarine: true,
         /** @type {{x: number, y: number, z: number}[]} */
         waypoints: [],
         /** Optional waypoints for viewports up to `narrowMaxWidth` px wide. */
@@ -271,6 +275,16 @@ class Level {
             }
             vehicle.stateController.setFood(nearest?.position ?? null, options);
         }
+    }
+
+    /**
+     * Put the camera for this scroll position. World calls it on load and on
+     * every scroll, after setting it `camera.height` above the origin looking
+     * down. Override for another view (a game with a tilted camera).
+     * @param {import('three').PerspectiveCamera} camera
+     */
+    placeCamera(camera, scrollY) {
+        camera.position.z = scrollY * this.config.camera.scrollFactor;
     }
 
     onScroll(scrollY) {

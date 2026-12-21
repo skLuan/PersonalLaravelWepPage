@@ -29,6 +29,63 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-20 (2): Project Cow, ADRs, full-viewport frame, sound, ready to ship
+
+**Branch:** `claude/project-cow-game-22bf7d` · **Goal:** Luan shared the GDD (Notion, "Project The Cow Project"): plan ADRs, plans and docs per code section and leave the game ready for production to show it. `/cow` redirects to the game; the page is a 100vh window with a 4 px margin and no scroll, only canvas and level (HTML UI later); add sound.
+
+### Done
+- Read the GDD on Notion (main page, GDD Global v1.0, Objetivos iniciales; Pitch, art bible and lore are empty) through Chrome; the Notion connector can't read that workspace and a plain fetch gets only the JS shell.
+- Docs: `docs/adr/` (README + template, ADRs 0001–0007: games as levels, rules apart from rendering, full-viewport frame + in-game feedback, procedural sound, no DB yet, reduced motion waits for a press, ship unlisted). `docs/project-cow.md`: GDD summary, GDD vs. now, roadmap A0–C, code by section, shipping checklist. `games.md` is now the engine guide (cow section moved out); architecture, CLAUDE.md, plan (G4a done, G5 HTML UI added) updated.
+- Page: new `layouts/game.blade.php` (`h-[100dvh] overflow-hidden p-1`, no navbar/footer/app.js); `<x-three-canvas framed />` (absolute, `touch-none select-none`); the view has only the canvas + screen-reader text. Theme script and analytics moved to `partials/` and included by both layouts. Strings: `cow.feedback`, `cow.start` added, `cow.motion`/`cow.play` removed, controls mention M (en + es).
+- Routes: `/cow` (`games.cow.short`) and `/{locale}/cow` → 302 `games.cow`.
+- `games/cow/audio.js` (`CowSound`): Web Audio hum that follows `ufo.noise`, beam noise, one-shots (grab, drop, land, abduct chime, collect plop, synthetic moo with cooldown), limiter, `M` mutes (`localStorage game.cow.muted`), suspended when the tab is hidden, closed on dispose; no-op without `AudioContext`.
+- `CowLevel`: first press starts sound and, with reduced motion, the loop (replaces the "Play anyway" button); field margin 4 % instead of the header band; energy on the UFO: 10 instanced bulbs on the hull (lit = yellow, blink pink ≤ 20 %).
+
+### ✅ Works (verified)
+- `npm test`: 12 files, 142 passed (cow: 16, new: first-press start, sound with a fake AudioContext, mute remembered, jsdom no-op, energy gauge).
+- Memory tests (temporary config with the installed headless shell 1255, deleted after): 9 passed; `cow` steady state 0 GL objects / 0 listeners, heap +0.39 MB.
+- `php artisan test` in `luane-cow-app` (no env file): 94 passed, 1 failed = the known sitemap `short_open_tag` dev-image bug. `ProjectCowPageTest` (3 tests: page en/es, frame without nav/footer/HUD, `/cow` redirects) passes.
+- Browser :8092 (production build): `/cow` → `/en/project-cow`; canvas at 4 px, 1016×760 in 1024×768, scrollHeight = viewport; 375×812 also no scroll. Real click → `AudioContext` running, master 0.55; M → muted, stored "1". Energy gauge 5/10 at 42 %. No console errors.
+- `origin/main` has nothing this branch lacks (fetched).
+
+### ❔ Not verified
+- How it sounds: nothing was listened to (only the graph state was read). Volume balance and the moo need ears.
+- Real phone: touch hold, iOS audio unlock, `100dvh` with collapsing toolbars.
+- The deploy itself: nothing pushed or merged.
+
+### Next
+- Merge to `main` to deploy (unlisted, ADR 0007), then check `https://luane.online/cow`.
+- Luan plays and tunes `COW_CONFIG` and the sound (G2); HTML UI (G5); roadmap A1 weight.
+
+---
+
+## 2026-12-20: Project Cow, a first game on the 3D engine
+
+**Branch:** `claude/project-cow-game-22bf7d` (worktree, from `main` e963da2) · **Goal:** Luan: a new page /project-cow where the squids become cows grazing on pastures, the avatar a UFO whose noise scares them; a held click/tap abducts a cow; cow poop is the UFO's flying energy. Kept as another game on the same engine; asked whether it needs its own DB tables and what to keep in mind for more games.
+
+### Done
+- Engine hooks (generic): `levels/index.js` → `games` registry + `gameFor()` / async `resolveLevel()` (each game is its own lazy chunk; `3dMain.js` uses it); `Level.config.submarine` (false: sub hidden + `FoodDropper.setPaused`), `lightShafts` (Daylight without the underwater shafts); `Level.placeCamera(camera, scrollY)` (World calls it instead of setting z); `World.allowMotion()` (reduced-motion opt-in for games). The hidden sub is part of the load warm-up draw.
+- `World/games/cow/`: `CowGame.js` (rules, no three.js, seeded), `meshes.js` (procedural InstancedMeshes: cows + "!" marks, pasture/patches/tufts, poop pool, UFO with beam/spot/shadow/noise ring), `CowLevel.js` (tilted camera fitted to the view, field under the HUD on phones, held mouse/finger/Space = beam, W A S D/arrows fly, HUD via `data-cow-*`, `window.__cow`).
+- Route `games.cow` → `/{locale}/project-cow`, view `games/project-cow.blade.php` (glass HUD, energy meter, counters, `aria-live` status, how to play, reduced-motion "Play anyway"), `messages.cow.*` en + es, layout loads `3dMain.js` for `games.*`. `noindex`.
+- Tests: `tests/js/unit/cow.test.js` (13), `cow` added to the memory steady-state test, `tests/Feature/ProjectCowPageTest.php`.
+- Docs: new `docs/games.md` (game design, how to add a game, DB advice), architecture route + tree, plan Phase 2c, CLAUDE.md code map.
+
+### ✅ Works (verified)
+- `npm test`: 12 files, 139 passed.
+- Memory tests: 9 passed, `cow` steady state 0 GL objects / 0 listeners, heap +0.34 MB. Run with a temporary config pointing at the installed headless shell 1255 (Playwright 1.49's 1148 isn't installed on this machine; nothing downloaded).
+- `php artisan test` in a throwaway container `luane-cow-app` (:8092, this worktree, vendor volume `luane_vendor`, no env file): 92 passed, 1 failed = the known sitemap `short_open_tag` bug.
+- Browser :8092 (production build): `/es/project-cow` and `/en/project-cow` desktop dark + light, 375×812 light; cows graze, UFO follows, noise ring shows; held beam grabbed a cow and (game stepped by hand, the pane was in the background at ~1 fps) abducted it, HUD 1, nearby cows got the "!" and ran. `/en` home doesn't download the `CowLevel` chunk. `/project-cow` with `Accept-Language: es` → 302 `/es/project-cow`.
+
+### ❔ Not verified
+- Real play on a phone (touch hold, no scroll) and a real mouse hold at full frame rate; the balance of `COW_CONFIG` (is it fun?).
+- Night look beyond the first screenshot (the World's night lighting dims the field; no extra night tuning).
+
+### Next
+- Luan plays it and tunes `COW_CONFIG` (plan G2). Decide on saving (G3).
+- Remove the throwaway container when done: `docker rm -f luane-cow-app`.
+
+---
+
 ## 2026-12-11 (2): lab, Space holds the jelly, W A S D move it
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: hold jelly on the space bar; while held, W A S D move the avatar.
