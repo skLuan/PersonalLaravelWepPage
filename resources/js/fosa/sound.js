@@ -53,6 +53,36 @@ const LEVELS = {
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
+/** AudioListener fields Tone wraps as Params, with their defaults. */
+const LISTENER_PARAMS = {
+    positionX: 0, positionY: 0, positionZ: 0,
+    forwardX: 0, forwardY: 0, forwardZ: -1,
+    upX: 0, upY: 1, upZ: 0,
+};
+
+/**
+ * Firefox's AudioListener has no positionX… AudioParams (only the old
+ * setPosition()), and Tone refuses a native context without them ("param must
+ * be an AudioParam"). Give the listener real, unused AudioParams: the offsets
+ * of ConstantSourceNodes that never start. Nothing here is 3D, so they do
+ * nothing. Browsers that have them are left alone.
+ * @param {BaseAudioContext} context
+ * @returns {boolean} whether the listener was patched
+ */
+export function patchListener(context) {
+    const listener = context?.listener;
+    if (!listener || typeof context.createConstantSource !== "function") return false;
+    let patched = false;
+    for (const [name, value] of Object.entries(LISTENER_PARAMS)) {
+        if (listener[name]) continue;
+        const param = context.createConstantSource().offset;
+        param.value = value;
+        Object.defineProperty(listener, name, { value: param, configurable: true });
+        patched = true;
+    }
+    return patched;
+}
+
 /**
  * @param {AudioContext | null} context the page's AudioContext (null: Tone's current one, e.g. offline renders)
  * @param {object} options
@@ -62,7 +92,10 @@ const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
  */
 export function createAbyssSound(context, { Tone, dark = false, random = Math.random } = {}) {
     if (!Tone) throw new Error("createAbyssSound needs Tone");
-    if (context) Tone.setContext(context);
+    if (context) {
+        patchListener(context);
+        Tone.setContext(context);
+    }
 
     let night = dark;
     let fed = 1;

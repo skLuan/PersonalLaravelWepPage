@@ -30,6 +30,19 @@ const BEAT_FADE = 0.18;
  * @param {ReturnType<typeof createMusicInput>} [options.input]
  * @param {typeof connectMidi} [options.connect]
  */
+/**
+ * Firefox enables Web MIDI per site through a "site permission add-on" it
+ * offers when the page asks; refusing it (or no prompt) gives a SecurityError.
+ * @param {Error} error
+ */
+function midiHint(error) {
+    const message = error?.message ?? String(error);
+    if (/add-on/i.test(message) || error?.name === "SecurityError") {
+        return `${message}. Firefox: click MIDI again and accept the add-on it offers (or allow MIDI in the site's permissions); Chrome and Edge only ask.`;
+    }
+    return message;
+}
+
 function createMusicPanel({
     signal,
     onIntensity = () => {},
@@ -185,7 +198,7 @@ function createMusicPanel({
                     midi = connection;
                     say("");
                 })
-                .catch((error) => say(`no MIDI: ${error.message}`));
+                .catch((error) => say(`no MIDI: ${midiHint(error)}`));
         },
         { signal }
     );
@@ -270,4 +283,4 @@ function createMusicPanel({
     };
 }
 
-export { createMusicPanel, KEYS };
+export { createMusicPanel, midiHint, KEYS };

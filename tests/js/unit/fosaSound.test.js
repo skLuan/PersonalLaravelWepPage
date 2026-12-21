@@ -3,7 +3,7 @@
 // started from a gesture, only where a school swims, silent when hidden.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOSA_KEY, MUSIC_EVENT, SIM_EVENT, STATS_EVENT, createProgress } from '../../../resources/js/fosa/progress.js';
-import { HATCH_DELAY, LEVELS, ROOT, TEMPO, createAbyssSound, hz } from '../../../resources/js/fosa/sound.js';
+import { HATCH_DELAY, LEVELS, ROOT, TEMPO, createAbyssSound, hz, patchListener } from '../../../resources/js/fosa/sound.js';
 import { initSound } from '../../../resources/js/fosa/soundSwitch.js';
 import { FakeAudioContext, createFakeTone, fakeStorage } from './support.js';
 
@@ -35,6 +35,33 @@ describe('La Fosa sound engine (Tone.js)', () => {
         expect(() => createAbyssSound(context, {})).toThrow();
         expect(tone.setContext).toHaveBeenCalledWith(context);
         createAbyssSound(null, { Tone: createFakeTone() }); // offline renders keep Tone's own context
+    });
+
+    it('gives Firefox’s listener the AudioParams Tone needs, before Tone sees the context', () => {
+        // Firefox: an AudioListener with only setPosition(); Tone threw "param must be an AudioParam"
+        const made = [];
+        const firefox = {
+            listener: { setPosition() {} },
+            createConstantSource: () => {
+                const source = { offset: { value: 0 }, start: vi.fn() };
+                made.push(source);
+                return source;
+            },
+        };
+        const toneSeen = createFakeTone();
+        toneSeen.setContext.mockImplementation((ctx) => expect(ctx.listener.positionX).toBeTruthy());
+        createAbyssSound(firefox, { Tone: toneSeen });
+        expect(toneSeen.setContext).toHaveBeenCalledWith(firefox);
+        expect(made).toHaveLength(9);
+        expect(made.every((source) => source.start.mock.calls.length === 0)).toBe(true); // never run
+        expect(firefox.listener.forwardZ.value).toBe(-1);
+        expect(firefox.listener.upY.value).toBe(1);
+        expect(firefox.listener.positionX.value).toBe(0);
+        // Chrome and the rest already have them: left alone
+        const chrome = { listener: { positionX: {}, positionY: {}, positionZ: {}, forwardX: {}, forwardY: {}, forwardZ: {}, upX: {}, upY: {}, upZ: {} }, createConstantSource: vi.fn() };
+        expect(patchListener(chrome)).toBe(false);
+        expect(chrome.createConstantSource).not.toHaveBeenCalled();
+        expect(patchListener({})).toBe(false);
     });
 
     it('builds everything silent: nothing sounds, nothing runs, until started', () => {

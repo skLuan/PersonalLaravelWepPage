@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bandLevels, createBeatTracker, estimateTempo } from '../../../resources/js/music/beat.js';
 import { connectMidi, createMidiReader } from '../../../resources/js/music/midi.js';
 import { createMusicInput } from '../../../resources/js/music/input.js';
-import { createMusicPanel } from '../../../resources/js/World/systems/musicPanel.js';
+import { createMusicPanel, midiHint } from '../../../resources/js/World/systems/musicPanel.js';
 import { MusicReactor } from '../../../resources/js/World/systems/MusicReactor.js';
 import { MUSIC_EVENT } from '../../../resources/js/fosa/progress.js';
 import { World } from '../../../resources/js/World/World.js';
@@ -68,6 +68,12 @@ describe('music analysis (beat.js)', () => {
 });
 
 describe('MIDI (midi.js)', () => {
+    it('explains Firefox’s add-on rule instead of only its raw error', () => {
+        const firefox = Object.assign(new Error('WebMIDI requires a site permission add-on to activate'), { name: 'SecurityError' });
+        expect(midiHint(firefox)).toMatch(/add-on it offers/);
+        expect(midiHint(new Error('This browser has no Web MIDI'))).toBe('This browser has no Web MIDI');
+    });
+
     /** 24 clock ticks per beat at `bpm`, as [data, ms] messages. */
     const clock = (bpm, beats, from = 0) =>
         Array.from({ length: beats * 24 }, (_, i) => [[0xf8], from + (i * 60000) / (bpm * 24)]);

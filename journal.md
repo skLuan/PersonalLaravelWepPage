@@ -29,6 +29,31 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-21: No sound in Firefox (Tone's listener)
+
+**Branch:** `claude/exciting-meitner-7l8lvm` · **Goal:** Luan merged into `develop`, installed Tone and built, but nothing sounded (Firefox; console: `[fosa] sound Error: param must be an AudioParam` from Tone's `Listener`), and the lab's MIDI button said "WebMIDI requires a site permission add-on to activate".
+
+### Done
+- Cause: Firefox's `AudioListener` has no `positionX…upZ` AudioParams (only `setPosition()`). Tone wraps our native `AudioContext`, and its `Listener` asserts each of them is an AudioParam, so the engine threw before making a sound. Chrome has them, so all earlier checks (Chromium) passed.
+- Fix: `patchListener(context)` in `fosa/sound.js`, called before `Tone.setContext()`: the missing fields get the offsets of `ConstantSourceNode`s that never start (positions 0, forward −1, up 1). Browsers that have them are untouched. Unit test added.
+- MIDI: not our bug; Firefox enables Web MIDI per site through a "site permission add-on" it offers when the page asks. The panel now says that (`midiHint()`), with a test.
+
+### ✅ Works (verified)
+- Firefox emulated in Chromium (the nine listener fields deleted from `AudioListener.prototype`): a plain `setContext` reproduces "param must be an AudioParam"; `createAbyssSound()` with the patch runs, context running, output peak −15.9 dBFS, no errors.
+- `npm test`: 17 files, 204 passed. `npx vite build` OK.
+
+### ❌ Broken / not working
+- Nothing known.
+
+### ❔ Not verified
+- Real Firefox (no Firefox in this container): Luan to confirm. Whether Firefox's MIDI add-on prompt appears on `localhost`.
+- Memory and PHP suites not re-run (no 3D or PHP change).
+
+### Next
+- Luan: pull, `npm run build` (or Vite running), turn the sound on in the HUD on home, then try the lab.
+
+---
+
 ## 2026-12-20: Sound on Tone.js, music mode in the lab, /demo
 
 **Branch:** `claude/exciting-meitner-7l8lvm` (from `develop` = 5b19a9e) · **Goal:** Luan wasn't convinced by the sounds and asked about libraries (Tone.js, howler, …) and a future space for DJs. Asked for: (1) the engine on Tone.js, (2) a music mode in `/lab`, (3) the lab brought up to date with home/blog, (4) a `/demo` route: home's 3D only, production, no debug.
