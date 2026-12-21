@@ -53,7 +53,9 @@ const CLOUDS = {
  * with the squids and the generation the visitor left, may grow to 5 + one per
  * post read (10 at most), and saves both as they change. It also tells the
  * page how the school is doing (`fosa:stats`, twice a second) and what happens
- * to it (`fosa:sim`), for the HUD and the sound. The lab doesn't.
+ * to it (`fosa:sim`), for the HUD and the sound. `publish` does only that
+ * last part, for a school that isn't saved (lab, demo: the sound plays it,
+ * the HUD ignores it).
  *
  * Used by the lab (with its debug UI) and by home and blog (config.ecosystem).
  */
@@ -68,11 +70,12 @@ class EcosystemDriver {
      * @param {{ x: number, z: number } | null} [options.nest]
      * @param {boolean} [options.pellets] bridge the sub's pellets in
      * @param {boolean} [options.persist] keep the school and generation in the visitor's progress
+     * @param {boolean} [options.publish] send fosa:stats / fosa:sim (default: = persist)
      * @param {boolean} [options.cycle] play the end of a cycle (star, nest, hatch)
      */
     constructor(
         level,
-        { seed = 1, rules = {}, plants = [], predators = [], nest = null, pellets = true, persist = false, cycle = true } = {}
+        { seed = 1, rules = {}, plants = [], predators = [], nest = null, pellets = true, persist = false, publish = persist, cycle = true } = {}
     ) {
         this.level = level;
         this.world = level.world;
@@ -87,6 +90,8 @@ class EcosystemDriver {
         };
         this.pellets = pellets;
         this.progress = persist ? this.world.progress ?? null : null;
+        /** Tell the page (fosa:stats, fosa:sim): a saved school, or a demo one that asks to. */
+        this.publish = Boolean(this.progress) || (publish && !persist);
         this.pelletSources = new Map();
         this.owed = new Map();
         /** Squids on their way out: vehicle → { t, start: Matrix4, duration, to?: {x, z} }. */
@@ -245,7 +250,7 @@ class EcosystemDriver {
             this.syncVehicles();
             this.level.entityManager.update(0);
         }
-        if (this.progress && events.some((event) => SCHOOL_EVENTS.has(event.type))) {
+        if (this.publish && events.some((event) => SCHOOL_EVENTS.has(event.type))) {
             this.#save();
             this.#publishEvents(events);
         }
@@ -264,7 +269,7 @@ class EcosystemDriver {
         const avatar = eco.avatar;
         this.world.avatar?.setPlanktonLevel?.(avatar.capacity > 0 ? avatar.amount / avatar.capacity : 1);
         this.sinceStats += delta;
-        if (this.progress && this.sinceStats >= STATS_EVERY) {
+        if (this.publish && this.sinceStats >= STATS_EVERY) {
             this.sinceStats = 0;
             this.#publishStats();
         }
@@ -292,10 +297,8 @@ class EcosystemDriver {
 
     dispose() {
         this.events?.abort();
-        if (this.progress) {
-            this.#save();
-            this.#publishStats(null);
-        }
+        this.#save();
+        if (this.publish) this.#publishStats(null);
         this.world.avatar?.setPlanktonLevel?.(1);
         this.hatchery?.dispose();
         this.hatchery = null;
@@ -348,7 +351,8 @@ class EcosystemDriver {
 
     #stats() {
         const { alive, maxAlive, hunger, generation } = this.eco.stats;
-        return { alive, maxAlive, hunger, generation, ending: Boolean(this.hatchery?.active) || alive === 0 };
+        const ending = Boolean(this.hatchery?.active) || alive === 0;
+        return { alive, maxAlive, hunger, generation, ending, saved: Boolean(this.progress) };
     }
 
     // ── Sources along the page ────────────────────────────────────────────

@@ -98,6 +98,10 @@ describe('La Fosa HUD', () => {
         live(null);
         expect(q(bar, '[data-fosa-count]').textContent).toBe('5/5');
         expect(q(bar, '[data-fosa-live]').hidden).toBe(true);
+
+        // A school that isn't the visitor's (the lab, the demo) doesn't show here.
+        live({ alive: 9, maxAlive: 10, hunger: 0.5, generation: 4, ending: false, saved: false });
+        expect(q(bar, '[data-fosa-count]').textContent).toBe('5/5');
     });
 
     it('opens on the first visit only; the panel closes on Escape and on a click outside', () => {

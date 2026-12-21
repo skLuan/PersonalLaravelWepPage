@@ -62,4 +62,7 @@ return [
     'success' => 'Success',
     'lab.title' => 'Ecosystem lab',
     'lab.hint' => 'Move the pointer: you are the light. Scroll to take the school down the page. The panel bottom right changes the rules live; Space holds the light still while you tune them (then W A S D move it). Nothing is saved.',
+    'lab.music' => 'Music mode, bottom left: play a song, a line in or a MIDI clock, and the school moves to it. With sound on (La Fosa menu), its music follows the tempo and key.',
+    'demo.title' => 'La Fosa',
+    'demo.description' => 'The abyss behind Luan Erazo’s site, and nothing else: a school of squids that lives, eats and hatches on its own.',
 ];

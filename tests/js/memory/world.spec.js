@@ -30,7 +30,7 @@ async function open(page, level) {
     return { cdp, errors };
 }
 
-for (const level of ['portfolio', 'blog', 'home', 'lab']) {
+for (const level of ['portfolio', 'blog', 'home', 'lab', 'demo']) {
     test(`${level}: steady state with scroll and resize`, async ({ page }) => {
         const { cdp, errors } = await open(page, level);
         const before = await measure(page, cdp);
@@ -93,6 +93,28 @@ test('switching levels 20 times frees each level', async ({ page }) => {
     const delta = diff(before, after);
     console.log('switching', JSON.stringify(delta));
 
+    expect(delta.gl).toEqual({ buffers: 0, textures: 0, programs: 0, framebuffers: 0, contexts: 0 });
+    expect(delta.listeners).toEqual({ window: 0, document: 0 });
+    expect(delta.heapMB).toBeLessThan(HEAP_MB.switching);
+    expect(errors).toEqual([]);
+});
+
+test('the lab (panels, music mode) and the demo (autopilot) free everything when left', async ({ page }) => {
+    const { cdp, errors } = await open(page, 'home');
+    const before = await measure(page, cdp);
+    const order = ['lab', 'demo', 'home'];
+    for (let i = 0; i < 12; i++) {
+        await page.evaluate(async (id) => {
+            const { world, levels } = window.__3d;
+            await world.loadLevel(levels[id]);
+        }, order[i % 3]);
+        await page.waitForTimeout(150);
+    }
+    await page.waitForTimeout(1500);
+    const after = await measure(page, cdp);
+    const delta = diff(before, after);
+    console.log('lab/demo', JSON.stringify(delta));
+    expect(await page.locator('.music-panel, .ecosystem-panel, .ecosystem-labels').count()).toBe(0);
     expect(delta.gl).toEqual({ buffers: 0, textures: 0, programs: 0, framebuffers: 0, contexts: 0 });
     expect(delta.listeners).toEqual({ window: 0, document: 0 });
     expect(delta.heapMB).toBeLessThan(HEAP_MB.switching);

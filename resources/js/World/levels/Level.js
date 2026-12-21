@@ -22,6 +22,8 @@ class Level {
 
     static config = {
         pathColor: "#ffffff",
+        /** Draw the path (the sub's patrol) as a line. */
+        showPath: true,
         /** Follow the page's day/night (systems/Daylight.js): shafts by day, glowing squids by night. */
         dayNight: true,
         /** Show the visitor's comb jelly (systems/Avatar.js); the school gathers around it. */
@@ -121,6 +123,7 @@ class Level {
 
         this.currentWaypointsSource = this.waypointsFor(this.world.viewport.width);
         this.path = new PathCreator(pathColor, this.currentWaypointsSource);
+        this.path.lines.visible = this.config.showPath !== false;
         this.root.add(this.path.lines);
         this.disposables.push(this.path);
 

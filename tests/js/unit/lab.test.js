@@ -14,12 +14,26 @@ beforeEach(() => {
 
 afterEach(() => {
     container.remove();
-    document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen').forEach((el) => el.remove());
+    document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen, .music-panel').forEach((el) => el.remove());
 });
 
 const makeWorld = () => new World(container, { createRenderer: createFakeRenderer, loadModel: loadFakeModel });
 
 describe('LabLevel', () => {
+    it('shows home’s sea: the path, and plants and lures all the way down the page', async () => {
+        Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, get: () => 9000 });
+        const world = makeWorld();
+        const level = await world.loadLevel(LabLevel);
+        expect(level.path.lines.visible).toBe(true);
+        const plants = level.eco.sources.filter((s) => s.kind === 'plant');
+        const lures = level.eco.sources.filter((s) => s.kind === 'predator');
+        expect(plants.length).toBeGreaterThan(5); // the old fixed list had 5
+        expect(Math.max(...plants.map((s) => s.z))).toBeGreaterThan(200);
+        expect(lures.length).toBeGreaterThan(2);
+        world.dispose();
+        delete document.documentElement.scrollHeight;
+    });
+
     it('is reachable by id only', () => {
         expect(levelFor({ id: 'lab' })).toBe(LabLevel);
         expect(levelFor({ pathname: '/en/lab' })).not.toBe(LabLevel);

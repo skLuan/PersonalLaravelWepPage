@@ -202,27 +202,37 @@ describe('The school between pages (E6)', () => {
         document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen').forEach((el) => el.remove());
     });
 
-    it('tells the page what happens to the school (for the sound); the lab says nothing', async () => {
+    it('tells the page what happens to the school (for the sound); the lab too, without saving it', async () => {
         const seen = [];
-        const sim = new AbortController();
-        document.addEventListener(SIM_EVENT, (event) => seen.push(event.detail.type), { signal: sim.signal });
-        const world = makeWorld({ progress: makeProgress() });
+        const stats = [];
+        const events = new AbortController();
+        document.addEventListener(SIM_EVENT, (event) => seen.push(event.detail.type), { signal: events.signal });
+        document.addEventListener(STATS_EVENT, (event) => stats.push(event.detail), { signal: events.signal });
+        const progress = makeProgress();
+        const world = makeWorld({ progress });
         let level = await world.loadLevel(HomeLevel);
         level.tick(1 / 30);
         expect(seen).toEqual([]); // a quiet start
+        expect(stats.at(-1).saved).toBe(true);
         starveAll(level.eco);
         run(level, 8.3);
         expect(seen.filter((type) => type === 'starved')).toHaveLength(5);
         expect(seen.slice(5)).toEqual(['cycleEnd', 'hatch']);
+        const saved = { ...progress.state };
 
         seen.length = 0;
         level = await world.loadLevel(LabLevel);
+        level.tick(1 / 30);
+        expect(stats.at(-1)).toMatchObject({ saved: false }); // the HUD skips it, the sound plays it
         starveAll(level.eco);
         level.tick(1 / 30);
-        expect(seen).toEqual([]);
+        expect(seen.filter((type) => type === 'starved')).toHaveLength(level.eco.squids.filter((squid) => squid.cause === 'starved').length);
+        expect(seen.length).toBeGreaterThan(0);
+        expect(progress.state.school).toBe(saved.school); // the visitor's school is untouched
+        expect(progress.state.generation).toBe(saved.generation);
         world.dispose();
-        sim.abort();
-        document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen').forEach((el) => el.remove());
+        events.abort();
+        document.querySelectorAll('.ecosystem-panel, .ecosystem-labels, .ecosystem-log, .ecosystem-reopen, .music-panel').forEach((el) => el.remove());
     });
 
     it('publishes live numbers for the HUD twice a second, null when the level goes, and leaves no listeners', async () => {

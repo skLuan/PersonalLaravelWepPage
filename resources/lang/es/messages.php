@@ -62,4 +62,7 @@ return [
     'success' => 'Éxito',
     'lab.title' => 'Laboratorio del ecosistema',
     'lab.hint' => 'Mueve el puntero: eres la luz. Haz scroll para llevar el cardumen por la página. El panel de abajo a la derecha cambia las reglas en vivo; la barra espaciadora deja quieta la luz mientras ajustas (y W A S D la mueven). No se guarda nada.',
+    'lab.music' => 'Modo música, abajo a la izquierda: pon una canción, una entrada de línea o un reloj MIDI, y el cardumen se mueve con ella. Con el sonido encendido (menú La Fosa), su música sigue el tempo y la tonalidad.',
+    'demo.title' => 'La Fosa',
+    'demo.description' => 'El abismo detrás del sitio de Luan Erazo, y nada más: un cardumen de calamares que vive, come y eclosiona por su cuenta.',
 ];

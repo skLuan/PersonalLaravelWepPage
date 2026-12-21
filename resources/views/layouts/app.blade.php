@@ -36,7 +36,7 @@
         rel="stylesheet">
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if (request()->routeIs('home', 'portfolio*', 'blog.*', 'lab'))
+    @if (request()->routeIs('home', 'portfolio*', 'blog.*', 'lab', 'demo'))
         @vite(['resources/js/3dMain.js'])
     @endif
     <!-- Google tag (gtag.js) -->
@@ -69,19 +69,26 @@
 
 {{-- Pages can swap the background (@section('body_class')) and drop the
      centred max-width on <main> (@section('full_bleed')) to lay out their own
-     full-width bands, as the reading pages (home, blog) do. --}}
+     full-width bands, as the reading pages (home, blog) do. @section('bare')
+     drops the navbar, footer and skip link too (the demo: only the 3D). --}}
 <body class="antialiased font-skl-nunito @hasSection('body_class') @yield('body_class') @else bg-skl-white text-skl-black dark:text-skl-white dark:bg-skl-black @endif">
+    @sectionMissing('bare')
     <a href="#main-content"
         class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-skl-purple focus:text-skl-white-true focus:rounded-sm">
         {{ __('messages.a11y.skip_to_content') }}
     </a>
+    @endif
     <div id="app" class="relative">
-        <x-navbar.main />
+        @sectionMissing('bare')
+            <x-navbar.main />
+        @endif
 
-        <main id="main-content" tabindex="-1" class="focus:outline-none @hasSection('full_bleed') lg:pt-[7.25rem] @else py-4 !pb-20 max-w-[1400px] mx-auto lg:pt-28 @endif">
+        <main id="main-content" tabindex="-1" class="focus:outline-none @hasSection('bare') @elseif (trim($__env->yieldContent('full_bleed')) !== '') lg:pt-[7.25rem] @else py-4 !pb-20 max-w-[1400px] mx-auto lg:pt-28 @endif">
             @yield('content')
         </main>
-        <x-footer />
+        @sectionMissing('bare')
+            <x-footer />
+        @endif
     </div>
 </body>
 

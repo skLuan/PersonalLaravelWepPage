@@ -1,7 +1,10 @@
 import { Level } from "./Level.js";
+import { LURES } from "./HomeLevel.js";
 import { createSourceMarkers } from "../components/sourceMarkers.js";
 import { createEcosystemPanel } from "../systems/ecosystemPanel.js";
 import { createLabLabels } from "../systems/labLabels.js";
+import { createMusicPanel } from "../systems/musicPanel.js";
+import { MusicReactor } from "../systems/MusicReactor.js";
 
 /** Seconds between panel refreshes. */
 const PANEL_EVERY = 0.25;
@@ -20,10 +23,15 @@ const LABEL_COLORS = {
 };
 
 /**
- * The ecosystem lab (`/{locale}/lab`, public, noindex): the full simulation
- * (EcosystemDriver, as on home and blog, plus predators) with a debug layer
- * on top: source dots, food and squid labels, the calibration panel and an
- * event log. "debug off" hides all of it to watch the plain scene.
+ * The ecosystem lab (`/{locale}/lab`, public, noindex): the same sea as home
+ * and blog (EcosystemDriver; plants and lures all the way down the page, the
+ * sub's path, La Fosa's sound) with a debug layer on top: source dots, food
+ * and squid labels, the calibration panel and an event log. "debug off"
+ * hides all of it to watch the plain scene.
+ *
+ * Music mode (bottom left, systems/musicPanel.js): a song, a line in or MIDI
+ * moves the school (systems/MusicReactor.js) and sets the sound's tempo and
+ * key. The sim's rules don't change.
  *
  * Space (outside text fields) holds the jelly: the pointer no longer moves it,
  * and W A S D do instead, so the panel can be used without dragging the
@@ -37,8 +45,8 @@ class LabLevel extends Level {
 
     static config = {
         ...Level.config,
-        pathColor: "#301770",
-        showPath: false,
+        pathColor: "#DC105F",
+        showPath: true,
         // The submarine's patrol: a wide loop through the middle of the page.
         waypoints: [
             { x: -45, y: 0, z: -20 },
@@ -50,27 +58,21 @@ class LabLevel extends Level {
         pointerPark: { x: 0.5, y: 0.45 },
         squids: { ...Level.config.squids, count: 10 },
         food: null,
-        /** z grows as the visitor scrolls (camera z = scrollY × 0.03); fx = share of the half width. */
+        /**
+         * As on home: plants every 36 units and lures every 90 down the whole
+         * page (z grows as the visitor scrolls: camera z = scrollY × 0.03; fx =
+         * share of the half width). No absence: nothing is saved here.
+         */
         ecosystem: {
             seed: 1,
             rules: {},
-            plants: [
-                { fx: 0.45, z: -12 },
-                { fx: -0.5, z: 14 },
-                { fx: 0.45, z: 48 },
-                { fx: -0.45, z: 80 },
-                { fx: 0.5, z: 112 },
-            ],
-            predators: [
-                { fx: -0.75, z: -26 },
-                { fx: 0.75, z: 30 },
-                { fx: -0.75, z: 62 },
-                { fx: 0.75, z: 96 },
-            ],
+            plants: { from: -12, every: 36, fx: [0.45, -0.5] },
+            predators: { from: -26, every: LURES.every, fx: LURES.fx },
             /** Where eggs hatch until a cycle ends (then: under the middle of the view, systems/Hatchery.js). */
             nest: { x: 0, z: 0 },
             pellets: true,
             persist: false, // a demo: the visitor's school stays as it was
+            publish: true, // …but La Fosa's sound plays this one
         },
     };
 
@@ -82,7 +84,7 @@ class LabLevel extends Level {
         this.debug = true;
 
         // The comb jelly (World's Avatar) is the avatar source; no extra dot for it.
-        this.markers = createSourceMarkers({ showAvatar: this.config.avatar === false });
+        this.markers = createSourceMarkers({ capacity: { plant: 32, predator: 32, drift: 24 }, showAvatar: this.config.avatar === false });
         this.root.add(this.markers.group);
         this.disposables.push(this.markers);
         this.markers.update(this.eco.sources);
@@ -117,6 +119,17 @@ class LabLevel extends Level {
             this.labels = createLabLabels({ camera: this.world.camera });
             document.body.append(this.labels.element);
             this.disposables.push(this.labels);
+
+            this.reactor = new MusicReactor(this);
+            this.disposables.push(this.reactor);
+            this.music = createMusicPanel({
+                signal: this.events.signal,
+                onIntensity: (value) => (this.reactor.intensity = value),
+                onTimeScale: (scale) => (this.timeScale = scale),
+                onNote: (note) => this.reactor.feed(note),
+            });
+            document.body.append(this.music.element);
+            this.disposables.push(this.music);
         }
         // For the console: window.__lab.eco is the running simulation.
         if (typeof window !== "undefined") {
@@ -183,12 +196,17 @@ class LabLevel extends Level {
         this.markers.group.visible = on;
         this.labels?.element.style.setProperty("display", on ? "" : "none");
         this.panel?.setDebug(on);
+        this.music?.setDebug(on);
     }
 
     tick(delta) {
         this.#moveHeld(delta);
         for (const event of this.ecosystem.tick(delta, this.timeScale)) this.#log(event);
         this.updateSwim(delta * this.timeScale);
+        if (this.music) {
+            this.reactor.setFrame(this.music.read(performance.now() / 1000));
+            this.reactor.apply(delta);
+        }
         if (!this.debug) return;
         this.markers.update(this.eco.sources);
         this.#updateLabels();
@@ -228,6 +246,8 @@ class LabLevel extends Level {
         super.dispose();
         this.panel = null;
         this.labels = null;
+        this.music = null;
+        this.reactor = null;
     }
 }
 

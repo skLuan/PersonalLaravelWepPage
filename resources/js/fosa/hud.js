@@ -60,6 +60,7 @@ export function initHud({ progress, doc = document, first = false }) {
 
     progress.onChange(render, { signal });
     doc.addEventListener(STATS_EVENT, (event) => {
+        if (event.detail?.saved === false) return; // a demo school (lab, demo), not the visitor's
         live = event.detail ?? null;
         render();
     }, { signal });

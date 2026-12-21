@@ -73,6 +73,8 @@ Route::prefix('{locale}')
 
         // Ecosystem lab (docs/ecosystem.md): the simulation with its calibration panel. noindex.
         Route::view('/lab', 'lab')->name('lab');
+        // The demo: home's 3D sea alone, full screen, no navbar or footer (DemoLevel). noindex.
+        Route::view('/demo', 'demo')->name('demo');
     });
 
 Route::middleware(['setlocale'])->group(function () {

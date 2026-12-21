@@ -2,14 +2,16 @@ import { PortfolioLevel } from "./PortfolioLevel.js";
 import { BlogLevel } from "./BlogLevel.js";
 import { HomeLevel } from "./HomeLevel.js";
 import { LabLevel } from "./LabLevel.js";
+import { DemoLevel } from "./DemoLevel.js";
 
 /** Every level by id. Add new pages here. */
 const levels = {
     [PortfolioLevel.id]: PortfolioLevel,
     [BlogLevel.id]: BlogLevel,
     [HomeLevel.id]: HomeLevel,
-    // The ecosystem lab: only by id (data-level="lab"), never by URL.
+    // The ecosystem lab and the demo: only by id (data-level), never by URL.
     [LabLevel.id]: LabLevel,
+    [DemoLevel.id]: DemoLevel,
 };
 
 const defaultLevel = PortfolioLevel;
