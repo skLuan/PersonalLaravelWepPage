@@ -23,15 +23,23 @@ export const RESET_EVENT = "fosa:reset";
 /**
  * The world's live numbers for the HUD, on the document twice a second while a
  * school swims (World/systems/EcosystemDriver.js): `detail` is
- * `{ alive, maxAlive, hunger, generation, ending }`, or null when it stops.
+ * `{ alive, maxAlive, hunger, generation, ending, saved }`, or null when it
+ * stops. `saved` is false for a school that isn't the visitor's (the lab,
+ * the demo): the sound plays it, the HUD keeps showing the saved one.
  */
 export const STATS_EVENT = "fosa:stats";
 /**
- * What happens to the school, as it happens (EcosystemDriver, home and blog):
- * `detail.type` is "starved", "caught", "born", "cycleEnd" or "hatch". The
- * sound (fosa/soundSwitch.js) plays them.
+ * What happens to the school, as it happens (EcosystemDriver: home, blog,
+ * lab, demo): `detail.type` is "starved", "caught", "born", "cycleEnd" or
+ * "hatch". The sound (fosa/soundSwitch.js) plays them.
  */
 export const SIM_EVENT = "fosa:sim";
+/**
+ * Music the page listens to (the lab's music mode, resources/js/music/):
+ * `detail` is `{ type: "tempo", bpm }`, `{ type: "beat" }` or
+ * `{ type: "key", midi }`. The sound follows it.
+ */
+export const MUSIC_EVENT = "fosa:music";
 
 /** Squids at the start of a cycle; each post read makes room for one more, up to `max`. */
 export const SCHOOL = { start: 5, max: 10 };

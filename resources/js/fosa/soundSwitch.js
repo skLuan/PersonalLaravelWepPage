@@ -1,16 +1,16 @@
 // La Fosa's sound switch (plan E13b): the HUD's `[data-fosa-sound]` buttons,
 // the visitor's choice (`sound` in the progress store) and when the sound
-// (fosa/sound.js) may actually play.
+// (fosa/sound.js, on Tone.js) may actually play.
 //
 // Off by default. The engine is only downloaded once the visitor wants it.
 // Browsers let a page start audio only from a user gesture, so the
 // AudioContext is created inside one: the switch's own click or, on a later
 // page, the first tap, click or key press. It plays only while a school swims
-// on the page (`fosa:stats`, home and blog), the tab is visible and the choice
+// on the page (`fosa:stats`: home, blog, lab, demo), the tab is visible and the choice
 // is "on"; otherwise it fades out and the context is suspended. Pages without
 // a school never create a context.
 
-import { SIM_EVENT, STATS_EVENT } from "./progress.js";
+import { MUSIC_EVENT, SIM_EVENT, STATS_EVENT } from "./progress.js";
 
 /** Events that let a page start audio (HTML "activation-triggering" input). */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
@@ -20,18 +20,42 @@ const SUSPEND_AFTER_MS = 900;
 const quietly = (promise) => promise?.catch?.(() => {});
 
 /**
+ * Tone.js and the engine, downloaded together the first time sound is wanted.
+ * Not `import("tone")`: its index makes an AudioContext of its own on import
+ * (outside any gesture, and one more to run). The classes and the context
+ * registry alone make none; the engine hands Tone the page's context.
+ */
+async function loadToneEngine() {
+    globalThis.TONE_SILENCE_LOGGING = true; // no version banner in the console
+    const [classes, global, engine] = await Promise.all([
+        import("tone/build/esm/classes.js"),
+        import("tone/build/esm/core/Global.js"),
+        import("./sound.js"),
+    ]);
+    const Tone = {
+        ...classes,
+        setContext: global.setContext,
+        getTransport: () => global.getContext().transport,
+        getDestination: () => global.getContext().destination,
+        now: () => global.getContext().now(),
+    };
+    return { createAbyssSound: (context, options) => engine.createAbyssSound(context, { ...options, Tone }) };
+}
+
+/**
  * @param {object} options
  * @param {ReturnType<import('./progress.js').createProgress>} options.progress
  * @param {Document} [options.doc]
  * @param {typeof AudioContext | undefined} [options.AudioContextClass]
- * @param {() => Promise<typeof import('./sound.js')>} [options.loadEngine]
+ * @param {() => Promise<{ createAbyssSound: (context: AudioContext, options: object) => object }>} [options.loadEngine]
+ *   the engine, ready for a context (default: Tone.js + fosa/sound.js, one lazy chunk each)
  * @param {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }} [options.timers]
  */
 export function initSound({
     progress,
     doc = document,
     AudioContextClass = globalThis.AudioContext ?? globalThis.webkitAudioContext,
-    loadEngine = () => import("./sound.js"),
+    loadEngine = loadToneEngine,
     timers = globalThis,
 } = {}) {
     const rows = [...doc.querySelectorAll("[data-fosa-sound-row]")];
@@ -150,6 +174,14 @@ export function initSound({
 
     doc.addEventListener(SIM_EVENT, (event) => {
         if (audible()) engine.sim(event.detail?.type);
+    }, { signal });
+
+    // The lab's music mode: play in the song's tempo, key and beat.
+    doc.addEventListener(MUSIC_EVENT, (event) => {
+        const detail = event.detail ?? {};
+        if (detail.type === "tempo") engine?.setTempo?.(detail.bpm);
+        else if (detail.type === "key") engine?.setKey?.(detail.midi);
+        else if (detail.type === "beat" && audible()) engine.beat?.();
     }, { signal });
 
     doc.addEventListener("themechange", () => engine?.setDark(html.classList.contains("dark")), { signal });

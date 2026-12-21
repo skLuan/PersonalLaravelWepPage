@@ -1,400 +1,387 @@
-// La Fosa's sound (plan E13b, docs/ecosystem.md → Sound): made live with the
-// Web Audio API, no recordings. Loaded only when the visitor turns sound on
-// (fosa/soundSwitch.js decides when it may play and hands it an AudioContext).
+// La Fosa's sound (plan E13b, docs/ecosystem.md → Sound): made live with
+// Tone.js on the Web Audio API, no recordings. Loaded only when the visitor
+// turns sound on (fosa/soundSwitch.js decides when it may play, hands it an
+// AudioContext and the Tone module).
 //
-//   the abyss      a low drone (A, with a fifth above) under a slowly
-//                  breathing filter, and filtered brown noise for the water;
-//                  brighter by day, deeper by night; the fifth trembles
-//                  (beats) when the school is hungry
-//   plankton       rare high glints, more of them with more squids
-//   born           a small bell          starved   a tone sinking away (2.6 s, like the squid)
-//   caught         a muffled thump       cycle end the drone dims, a chord swells
-//                                                  with the star, a heartbeat quickens
-//   hatch          a rising arpeggio, the drone comes back, the chord fades
+// Everything runs on Tone's Transport, a musical clock (72 BPM at rest), so
+// what the school does lands on the beat and in key (A major pentatonic):
 //
-// Every note is quiet and goes through a compressor. Voices are capped, so a
-// burst of events (or the lab's time scale) can't pile up.
+//   the abyss      a slow pad (A add9, widened by a chorus) under a
+//                  breathing filter, a sub, brown-noise water; brighter by
+//                  day, deeper by night; a vibrato makes it queasy when the
+//                  school is hungry
+//   the school     a generative arpeggio, one scale step per squid alive:
+//                  more squids, a wider and busier melody
+//   born           an FM bell, on the next eighth note
+//   caught         a muffled thump      starved   a tone sinking away (2.6 s)
+//   cycle end      the pad dims, a chord swells with the star, a heartbeat,
+//                  and the whole clock speeds up until the hatch
+//   hatch          a rising arpeggio, the clock settles, the pad comes back
+//
+// For music (the lab's music mode): setTempo() follows a song's BPM,
+// setKey() moves everything to its key, beat() pulls the clock onto its beat.
 
-/** A major pentatonic, two octaves up from A4 (Hz). */
-const SCALE = [440, 493.88, 554.37, 659.25, 739.99, 880, 987.77, 1108.73, 1318.51, 1479.98];
-/** The star: A major add9, voiced wide. */
-const STAR_CHORD = [220, 277.18, 329.63, 493.88];
+/** Major pentatonic steps (semitones from the root). */
+const PENTATONIC = [0, 2, 4, 7, 9];
+/** The pad: root, fifth, ninth, major third above (A add9 in A). */
+const PAD_CHORD = [0, 7, 14, 16];
+/** The star: the add9 chord an octave up, voiced wide. */
+const STAR_CHORD = [12, 16, 19, 26];
+/** A2: the pad's root (MIDI). */
+const ROOT = 45;
 /** Seconds the sim takes from the last death to the hatch (Ecosystem population.hatchDelay). */
 const HATCH_DELAY = 8;
-const MAX_VOICES = 16;
+const TEMPO = { rest: 72, ending: 116, min: 50, max: 180 };
 
 const LEVELS = {
-    master: 0.42,
-    star: 0.07,
-    glint: 0.018,
-    /** Night vs day: the filter over the drone (Hz) and the water's level. */
-    night: { cutoff: 340, water: 0.1, glint: 1.25 },
-    day: { cutoff: 760, water: 0.16, glint: 0.8 },
+    master: 0.85,
+    /** dB per instrument. */
+    pad: -26,
+    sub: -36,
+    water: -27,
+    arp: -8,
+    bell: -11,
+    thump: -3,
+    hiss: -20,
+    sink: -13,
+    star: -19,
+    heart: -14,
+    /** Night vs day: the pad's filter (Hz) and the melody's brightness (Hz). */
+    night: { pad: 420, melody: 2200 },
+    day: { pad: 900, melody: 4600 },
 };
 
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+
 /**
- * @param {AudioContext} context
- * @param {object} [options]
+ * @param {AudioContext | null} context the page's AudioContext (null: Tone's current one, e.g. offline renders)
+ * @param {object} options
+ * @param {typeof import('tone')} options.Tone
  * @param {boolean} [options.dark] night look (the page's dark theme)
  * @param {() => number} [options.random]
  */
-export function createAbyssSound(context, { dark = false, random = Math.random } = {}) {
-    const ctx = context;
+export function createAbyssSound(context, { Tone, dark = false, random = Math.random } = {}) {
+    if (!Tone) throw new Error("createAbyssSound needs Tone");
+    if (context) Tone.setContext(context);
+
     let night = dark;
-    let hunger = 1;
+    let fed = 1;
+    let alive = 5;
     let playing = false;
     let disposed = false;
-    let voices = 0;
-    /** The chord and the heartbeat of the current cycle end, if one is playing. */
-    let ending = null;
+    let root = ROOT;
+    let tempo = TEMPO.rest;
+    /** The chord and heartbeat of the current cycle end, if one is playing. */
+    let ending = false;
+    let step = 0;
+    let direction = 1;
+    const nodes = [];
+    const keep = (node) => (nodes.push(node), node);
+    const transport = Tone.getTransport();
 
-    // ── The bus: voices → (space) → compressor → master → speakers ──────────
-    const master = ctx.createGain();
-    master.gain.value = 0;
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -20;
-    compressor.knee.value = 12;
-    compressor.ratio.value = 3;
-    compressor.attack.value = 0.01;
-    compressor.release.value = 0.3;
-    compressor.connect(master);
-    master.connect(ctx.destination);
+    // ── The bus: instruments → compressor → limiter → master → speakers ─────
+    const master = keep(new Tone.Gain(0));
+    const limiter = keep(new Tone.Limiter(-3));
+    const compressor = keep(new Tone.Compressor({ threshold: -20, ratio: 3, knee: 12, attack: 0.01, release: 0.3 }));
+    compressor.chain(limiter, master, Tone.getDestination());
+    // The trench: a long reverb for everything, a dotted-eighth echo for the melody.
+    const reverb = keep(new Tone.Reverb({ decay: 7, preDelay: 0.03, wet: 0.38 }));
+    reverb.connect(compressor);
+    const echo = keep(new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.32, wet: 0.28 }));
+    const melodyTone = keep(new Tone.Filter({ type: "lowpass", frequency: look().melody, Q: 0.5 }));
+    echo.chain(melodyTone, reverb);
 
-    // A short, dark echo for bells and glints (the trench's walls).
-    const space = ctx.createDelay(1);
-    space.delayTime.value = 0.33;
-    const feedback = ctx.createGain();
-    feedback.gain.value = 0.32;
-    const damp = ctx.createBiquadFilter();
-    damp.type = "lowpass";
-    damp.frequency.value = 2200;
-    const wet = ctx.createGain();
-    wet.gain.value = 0.35;
-    space.connect(damp);
-    damp.connect(feedback);
-    feedback.connect(space);
-    damp.connect(wet);
-    wet.connect(compressor);
-
-    // ── The abyss: drone + water ────────────────────────────────────────────
-    const bed = ctx.createGain();
-    bed.gain.value = 1;
-    bed.connect(compressor);
-    const bedFilter = ctx.createBiquadFilter();
-    bedFilter.type = "lowpass";
-    bedFilter.Q.value = 0.9;
-    bedFilter.connect(bed);
-    // Balanced for small speakers too: the low A is felt more than heard. The
-    // fifth is two voices in unison; hunger detunes one, so they beat (≈ 2 Hz
-    // when starving).
-    const drone = [
-        tone(55, "sine", 0.1),
-        tone(110, "triangle", 0.09),
-        tone(164.81, "sine", 0.045),
-        tone(164.81, "sine", 0.045),
-        tone(220, "sine", 0.03),
-    ];
-    const fifth = drone[3].osc;
+    // ── The abyss: pad + sub + water ───────────────────────────────────────
+    const padFilter = keep(new Tone.Filter({ type: "lowpass", frequency: look().pad, Q: 0.8, rolloff: -24 }));
+    const queasy = keep(new Tone.Vibrato({ frequency: 2.4, depth: 0, wet: 1 }));
+    // Width without beating: "fat" detuned voices pulse audibly this low.
+    const width = keep(new Tone.Chorus({ frequency: 0.2, delayTime: 4, depth: 0.5, spread: 180, wet: 0.45 }));
+    const padBus = keep(new Tone.Gain(1));
+    queasy.chain(width, padFilter, padBus, reverb);
+    const pad = keep(
+        new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: { attack: 4, decay: 2, sustain: 0.85, release: 6 },
+            volume: LEVELS.pad,
+        })
+    );
+    pad.connect(queasy);
     // The filter breathes, once every ~17 s.
-    const breath = ctx.createOscillator();
-    breath.frequency.value = 0.06;
-    const breathDepth = ctx.createGain();
-    breath.connect(breathDepth);
-    breathDepth.connect(bedFilter.frequency);
+    const breath = keep(new Tone.LFO({ frequency: 0.06, min: look().pad * 0.7, max: look().pad * 1.3 }));
+    breath.connect(padFilter.frequency);
+    const sub = keep(new Tone.Oscillator({ frequency: hz(root - 12), type: "sine", volume: LEVELS.sub }));
+    sub.connect(padBus);
+    const water = keep(new Tone.Noise({ type: "brown", volume: LEVELS.water }));
+    const swell = keep(
+        new Tone.AutoFilter({ frequency: 0.08, baseFrequency: 160, octaves: 2.6, filter: { type: "bandpass", Q: 0.6, rolloff: -12 } })
+    );
+    water.chain(swell, padBus);
 
-    const noise = brownNoise(ctx, 4);
-    const water = ctx.createBufferSource();
-    water.buffer = noise;
-    water.loop = true;
-    const waterBand = ctx.createBiquadFilter();
-    waterBand.type = "bandpass";
-    waterBand.frequency.value = 420;
-    waterBand.Q.value = 0.5;
-    const waterGain = ctx.createGain();
-    water.connect(waterBand);
-    waterBand.connect(waterGain);
-    waterGain.connect(bed);
-    // Slow swells in the water.
-    const swell = ctx.createOscillator();
-    swell.frequency.value = 0.09;
-    const swellDepth = ctx.createGain();
-    swellDepth.gain.value = 150;
-    swell.connect(swellDepth);
-    swellDepth.connect(waterBand.frequency);
+    // ── The school: a generative arpeggio on the beat ──────────────────────
+    const arp = keep(
+        new Tone.PolySynth(Tone.FMSynth, {
+            harmonicity: 2,
+            modulationIndex: 3,
+            envelope: { attack: 0.005, decay: 0.6, sustain: 0, release: 0.8 },
+            modulationEnvelope: { attack: 0.005, decay: 0.3, sustain: 0, release: 0.3 },
+            volume: LEVELS.arp,
+        })
+    );
+    arp.maxPolyphony = 8;
+    arp.connect(echo);
+    const melody = keep(
+        new Tone.Loop((time) => {
+            if (ending || alive <= 0) return;
+            // One scale step per squid; the walk turns at the ends.
+            const span = Math.max(2, Math.min(10, alive));
+            step += direction;
+            if (step >= span - 1 || step <= 0) direction = -direction;
+            step = Math.max(0, Math.min(span - 1, step));
+            if (random() > 0.15 + 0.035 * alive) return;
+            const velocity = (0.25 + 0.35 * random()) * (0.5 + 0.5 * fed);
+            arp.triggerAttackRelease(hz(scaleNote(step, 69 - 12 + (root - ROOT))), "16n", time, velocity);
+        }, "8n")
+    );
 
-    const sources = [...drone.map((part) => part.osc), breath, water, swell];
-    sources.forEach((source) => source.start());
-    applyLight(0);
+    // ── Events ─────────────────────────────────────────────────────────────
+    const bell = keep(
+        new Tone.PolySynth(Tone.FMSynth, {
+            harmonicity: 3.01,
+            modulationIndex: 12,
+            envelope: { attack: 0.002, decay: 1.4, sustain: 0, release: 1.6 },
+            modulationEnvelope: { attack: 0.002, decay: 0.5, sustain: 0, release: 0.5 },
+            volume: LEVELS.bell,
+        })
+    );
+    bell.maxPolyphony = 8;
+    bell.connect(echo);
 
-    function tone(frequency, type, level) {
-        const osc = ctx.createOscillator();
-        osc.type = type;
-        osc.frequency.value = frequency;
-        const gain = ctx.createGain();
-        gain.gain.value = level;
-        osc.connect(gain);
-        gain.connect(bedFilter);
-        return { osc, gain };
+    const thump = keep(
+        new Tone.MembraneSynth({
+            pitchDecay: 0.09,
+            octaves: 3,
+            envelope: { attack: 0.001, decay: 0.45, sustain: 0, release: 0.2 },
+            volume: LEVELS.thump,
+        })
+    );
+    thump.connect(compressor);
+    const hissFilter = keep(new Tone.Filter({ type: "lowpass", frequency: 700 }));
+    const hiss = keep(
+        new Tone.NoiseSynth({ noise: { type: "pink" }, envelope: { attack: 0.002, decay: 0.25, sustain: 0 }, volume: LEVELS.hiss })
+    );
+    hiss.chain(hissFilter, compressor);
+
+    const sink = keep(
+        new Tone.MonoSynth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.08, decay: 2.6, sustain: 0, release: 0.4 },
+            filterEnvelope: { attack: 0.01, decay: 2.2, sustain: 0.1, baseFrequency: 180, octaves: 2.4 },
+            volume: LEVELS.sink,
+        })
+    );
+    sink.connect(reverb);
+
+    const star = keep(
+        new Tone.PolySynth(Tone.AMSynth, {
+            harmonicity: 1.5,
+            envelope: { attack: 3.6, decay: 1, sustain: 1, release: 3.5 },
+            volume: LEVELS.star,
+        })
+    );
+    star.connect(reverb);
+    const heart = keep(
+        new Tone.MembraneSynth({
+            pitchDecay: 0.05,
+            octaves: 2,
+            envelope: { attack: 0.001, decay: 0.3, sustain: 0, release: 0.1 },
+            volume: LEVELS.heart,
+        })
+    );
+    heart.connect(compressor);
+    // Lub-dub every half note; the clock itself quickens during a cycle end.
+    const heartbeat = keep(
+        new Tone.Loop((time) => {
+            heart.triggerAttackRelease(hz(root - 21), "16n", time, 0.9);
+            heart.triggerAttackRelease(hz(root - 21), "16n", time + 0.2, 0.55);
+        }, "2n")
+    );
+
+    transport.bpm.value = tempo;
+    melody.start(0);
+    let padHeld = false;
+    /** The pad's sources run from the first start on (the switch suspends the context when silent). */
+    let running = false;
+
+    function look() {
+        return night ? LEVELS.night : LEVELS.day;
     }
 
-    /** The filter and the water for day or night, and the hunger. */
-    function applyLight(glide = 0.6) {
-        const look = night ? LEVELS.night : LEVELS.day;
-        const cutoff = look.cutoff * (0.75 + 0.25 * hunger);
-        const now = ctx.currentTime;
-        ramp(bedFilter.frequency, cutoff, now, glide);
-        ramp(breathDepth.gain, cutoff * 0.22, now, glide);
-        ramp(waterGain.gain, look.water, now, glide);
-        ramp(fifth.detune, (1 - hunger) * 24, now, glide * 3);
+    /** The `index`-th note of the pentatonic scale above `base` (MIDI). */
+    function scaleNote(index, base) {
+        return base + PENTATONIC[index % 5] + 12 * Math.floor(index / 5);
     }
 
-    // ── Notes ───────────────────────────────────────────────────────────────
+    const chord = (intervals, offset = 0) => intervals.map((interval) => hz(root + offset + interval));
+    const sixteenth = () => 60 / (transport.bpm.value * 4);
+    /** The next eighth note of the clock (now, if it isn't running). */
+    const onBeat = (subdivision = "8n") => (transport.state === "started" ? transport.nextSubdivision(subdivision) : Tone.now());
 
-    /**
-     * One short note: an oscillator through a gain envelope (and an optional
-     * lowpass), freed when it ends. Returns null when the voices are full.
-     */
-    function note({ frequency, to = null, type = "sine", at = ctx.currentTime, attack = 0.01, length = 1, hold = 0, level = 0.05, lowpass = null, echo = false }) {
-        if (voices >= MAX_VOICES) return null;
-        voices++;
-        const osc = ctx.createOscillator();
-        osc.type = type;
-        osc.frequency.setValueAtTime(frequency, at);
-        if (to) osc.frequency.exponentialRampToValueAtTime(to, at + length);
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(level, at + attack);
-        // `hold`: still at 70 % this far through (a share of `length`), then the tail.
-        if (hold > 0) gain.gain.linearRampToValueAtTime(level * 0.7, at + length * hold);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-        let last = osc;
-        let filter = null;
-        if (lowpass) {
-            filter = ctx.createBiquadFilter();
-            filter.type = "lowpass";
-            filter.frequency.value = lowpass;
-            osc.connect(filter);
-            last = filter;
-        }
-        last.connect(gain);
-        gain.connect(compressor);
-        if (echo) gain.connect(space);
-        osc.onended = () => {
-            voices--;
-            osc.disconnect();
-            filter?.disconnect();
-            gain.disconnect();
-        };
-        osc.start(at);
-        osc.stop(at + length + 0.05);
-        return osc;
+    /** Filters for day or night, the vibrato for hunger. */
+    function colour(glide = 2) {
+        const { pad: cutoff, melody: bright } = look();
+        breath.min = cutoff * (0.55 + 0.15 * fed);
+        breath.max = cutoff * (1.05 + 0.3 * fed);
+        melodyTone.frequency.rampTo(bright * (0.6 + 0.4 * fed), glide);
+        queasy.depth.rampTo((1 - fed) * 0.35, glide * 2);
     }
 
-    /** A bell: a sine and a faint inharmonic partial, with the echo. */
-    function bell(frequency, at = ctx.currentTime, level = 0.06) {
-        note({ frequency, at, length: 2.4, level, echo: true });
-        note({ frequency: frequency * 2.76, at, length: 0.9, level: level * 0.25, echo: true });
+    function holdPad(time = Tone.now()) {
+        if (padHeld) return;
+        padHeld = true;
+        pad.triggerAttack(chord(PAD_CHORD), time, 0.8);
     }
 
-    /** A low thump and a breath of noise: a lure closing on a squid. */
-    function thump() {
-        const at = ctx.currentTime;
-        note({ frequency: 120, to: 38, at, attack: 0.005, length: 0.5, level: 0.4 });
-        if (voices >= MAX_VOICES) return;
-        voices++;
-        const burst = ctx.createBufferSource();
-        burst.buffer = noise;
-        const filter = ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.value = 700;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.25, at);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
-        burst.connect(filter);
-        filter.connect(gain);
-        gain.connect(compressor);
-        burst.onended = () => {
-            voices--;
-            burst.disconnect();
-            filter.disconnect();
-            gain.disconnect();
-        };
-        burst.start(at, random() * 3);
-        burst.stop(at + 0.35);
+    function startEnding() {
+        if (ending) return;
+        ending = true;
+        const now = Tone.now();
+        padBus.gain.rampTo(0.3, 2);
+        star.triggerAttack(chord(STAR_CHORD), now, 0.7);
+        transport.bpm.rampTo(TEMPO.ending, HATCH_DELAY);
+        heartbeat.start("@4n"); // the next quarter note
     }
 
-    /** The last squid is gone: dim the drone, raise the star's chord, quicken a heartbeat. */
-    function beginEnding() {
-        endEnding(0.2);
-        const at = ctx.currentTime;
-        ramp(bed.gain, 0.3, at, 0.6);
-        const chord = ctx.createGain();
-        chord.gain.setValueAtTime(0, at);
-        chord.gain.setValueAtTime(0, at + 0.3);
-        chord.gain.linearRampToValueAtTime(LEVELS.star, at + 3.6);
-        const shine = ctx.createBiquadFilter();
-        shine.type = "lowpass";
-        shine.frequency.setValueAtTime(400, at);
-        shine.frequency.exponentialRampToValueAtTime(2600, at + 6);
-        chord.connect(shine);
-        shine.connect(compressor);
-        shine.connect(space);
-        const partials = STAR_CHORD.map((frequency, i) => {
-            const osc = ctx.createOscillator();
-            osc.type = i === 0 ? "triangle" : "sine";
-            osc.frequency.value = frequency;
-            osc.detune.value = (random() - 0.5) * 8;
-            osc.connect(chord);
-            osc.start(at);
-            return osc;
-        });
-        // The embryos' heartbeat, from when the eggs get ready (55 % of the wait) to the hatch.
-        const heart = ctx.createOscillator();
-        heart.frequency.value = 62;
-        const pulse = ctx.createGain();
-        pulse.gain.setValueAtTime(0, at);
-        let t = at + HATCH_DELAY * 0.55;
-        let gap = 0.9;
-        while (t < at + HATCH_DELAY) {
-            pulse.gain.setValueAtTime(0, t);
-            pulse.gain.linearRampToValueAtTime(0.16, t + 0.03);
-            pulse.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-            t += gap;
-            gap = Math.max(0.32, gap * 0.82);
-        }
-        heart.connect(pulse);
-        pulse.connect(compressor);
-        heart.start(at);
-        heart.stop(at + HATCH_DELAY + 0.3);
-        ending = { chord, shine, partials, heart, pulse };
-    }
-
-    /** Fade the cycle end's chord out over `fade` seconds and free it. */
-    function endEnding(fade) {
+    function endEnding(release = 3.5) {
         if (!ending) return;
-        const { chord, shine, partials, heart, pulse } = ending;
-        ending = null;
-        const at = ctx.currentTime;
-        ramp(chord.gain, 0, at, fade);
-        ramp(pulse.gain, 0, at, 0.06);
-        heart.stop(at + 0.1);
-        partials.forEach((osc) => osc.stop(at + fade + 0.1));
-        partials[0].onended = () => {
-            partials.forEach((osc) => osc.disconnect());
-            heart.disconnect();
-            pulse.disconnect();
-            chord.disconnect();
-            shine.disconnect();
-        };
+        ending = false;
+        const now = Tone.now();
+        star.releaseAll(now + release * 0.3);
+        heartbeat.stop();
+        padBus.gain.rampTo(1, 2.8);
+        transport.bpm.rampTo(tempo, 3);
     }
 
-    function hatch() {
-        const at = ctx.currentTime;
-        [0, 2, 3, 4, 5].forEach((step, i) => bell(SCALE[step], at + i * 0.11, 0.05));
-        bed.gain.cancelScheduledValues(at);
-        bed.gain.setValueAtTime(bed.gain.value, at);
-        bed.gain.linearRampToValueAtTime(1, at + 2.8);
-        endEnding(3.5);
-    }
+    const sounds = {
+        born() {
+            const t = onBeat();
+            const top = 5 + Math.floor(random() * 5);
+            const base = 57 + (root - ROOT);
+            bell.triggerAttackRelease(hz(scaleNote(top, base)), "8n", t, 0.7);
+            bell.triggerAttackRelease(hz(scaleNote(top + 2, base)), "8n", t + sixteenth(), 0.45);
+        },
+        caught() {
+            const t = Tone.now();
+            thump.triggerAttackRelease(hz(root), "8n", t, 1);
+            hiss.triggerAttackRelease(0.2, t);
+        },
+        starved() {
+            const t = Tone.now();
+            sink.triggerAttackRelease(hz(root + 19), 2.6, t, 0.8);
+            sink.frequency.exponentialRampTo(hz(root + 7), 2.6, t + 0.02);
+        },
+        cycleEnd() {
+            startEnding();
+        },
+        hatch() {
+            const t = onBeat("16n");
+            for (let i = 0; i < 5; i++) {
+                bell.triggerAttackRelease(hz(scaleNote(i * 2, 69 + (root - ROOT))), "8n", t + i * sixteenth(), 0.6 - i * 0.06);
+            }
+            endEnding(3.5);
+        },
+    };
+
+    colour(0.01);
 
     return {
-        /** Fade in (from silence; the context must be running). */
-        start() {
-            if (disposed || playing) return;
-            playing = true;
-            ramp(master.gain, LEVELS.master, ctx.currentTime, 2.4);
-        },
-
-        /** Fade out (the caller may suspend the context ~1 s later). */
-        stop() {
-            if (disposed || !playing) return;
-            playing = false;
-            ramp(master.gain, 0, ctx.currentTime, 0.12);
-            endEnding(0.3);
-            ramp(bed.gain, 1, ctx.currentTime, 0.1);
-        },
-
         get playing() {
             return playing;
         },
-
-        /** Notes playing now (for tests). */
-        get voices() {
-            return voices;
+        get ending() {
+            return ending;
         },
-
-        /** A sim event (fosa:sim): starved, caught, born, cycleEnd, hatch. */
+        get tempo() {
+            return tempo;
+        },
+        /** Fade in (2.4 s) and run the clock. */
+        start() {
+            if (disposed || playing) return;
+            playing = true;
+            if (!running) {
+                running = true;
+                for (const source of [sub, water, swell, breath, width]) source.start();
+            }
+            if (transport.state !== "started") transport.start();
+            holdPad();
+            master.gain.rampTo(LEVELS.master, 2.4);
+        },
+        /** Quick fade out; the switch suspends the context after it. */
+        stop() {
+            if (disposed || !playing) return;
+            playing = false;
+            master.gain.rampTo(0, 0.12);
+            endEnding(0.3);
+        },
+        /** Something happened to the school (fosa:sim). Ignored while silent. */
         sim(type) {
-            if (!playing) return;
-            if (type === "born") bell(SCALE[5 + Math.floor(random() * 5)]);
-            else if (type === "starved") note({ frequency: 330, to: 110, attack: 0.3, length: 2.6, hold: 0.75, level: 0.06, lowpass: 900 });
-            else if (type === "caught") thump();
-            else if (type === "cycleEnd") beginEnding();
-            else if (type === "hatch") hatch();
+            if (!playing || disposed) return;
+            sounds[type]?.();
         },
-
-        /** The world's numbers (fosa:stats): hunger colours the drone, the school's size sets the glints. */
+        /** The world's numbers (fosa:stats): hunger colours the pad, the school's size shapes the melody. */
         stats(detail) {
-            if (!detail) return;
-            const fed = Number.isFinite(detail.hunger) ? Math.min(1, Math.max(0, detail.hunger)) : 1;
-            if (Math.abs(fed - hunger) > 0.02) {
-                hunger = fed;
-                applyLight(1.5);
+            if (!detail || disposed) return;
+            alive = Math.max(0, Math.min(10, Number(detail.alive) || 0));
+            const next = Number.isFinite(detail.hunger) ? Math.min(1, Math.max(0, detail.hunger)) : 1;
+            if (Math.abs(next - fed) > 0.02) {
+                fed = next;
+                colour();
             }
-            if (!playing || detail.ending) return;
-            const look = night ? LEVELS.night : LEVELS.day;
-            // One glint every ~4 s with 5 squids, every ~2.5 s with 10.
-            if (random() < 0.03 + 0.017 * (detail.alive ?? 0)) {
-                const at = ctx.currentTime + random() * 0.4;
-                note({ frequency: SCALE[5 + Math.floor(random() * 5)] * 2, at, length: 1.6, level: LEVELS.glint * look.glint, echo: true });
+            if (detail.ending && playing) startEnding();
+        },
+        setDark(isDark) {
+            if (isDark === night || disposed) return;
+            night = isDark;
+            colour(3);
+        },
+        /** Follow a song's tempo (BPM). */
+        setTempo(bpm) {
+            if (!Number.isFinite(bpm) || disposed) return;
+            tempo = Math.min(TEMPO.max, Math.max(TEMPO.min, bpm));
+            if (!ending) transport.bpm.rampTo(tempo, 0.5);
+        },
+        /** Move to a song's key: `midi` is the new root (any octave). */
+        setKey(midi) {
+            if (!Number.isFinite(midi) || disposed) return;
+            const next = ROOT + ((((Math.round(midi) - ROOT) % 12) + 12) % 12);
+            const shifted = next > ROOT + 6 ? next - 12 : next; // stay near A2
+            if (shifted === root) return;
+            root = shifted;
+            sub.frequency.rampTo(hz(root - 12), 0.5);
+            if (padHeld) {
+                pad.releaseAll(Tone.now());
+                padHeld = false;
+                holdPad(Tone.now() + 0.1);
             }
         },
-
-        setDark(value) {
-            if (night === Boolean(value)) return;
-            night = Boolean(value);
-            applyLight();
+        /** An external beat (a song's kick, MIDI clock): pull the clock onto it. */
+        beat() {
+            if (disposed || transport.state !== "started") return;
+            const ppq = transport.PPQ;
+            const ticks = transport.ticks;
+            const nearest = Math.round(ticks / ppq) * ppq;
+            if (Math.abs(ticks - nearest) > ppq * 0.06) transport.ticks = nearest;
         },
-
         dispose() {
             if (disposed) return;
             disposed = true;
             playing = false;
-            endEnding(0.05);
-            sources.forEach((source) => {
-                source.stop();
-                source.disconnect();
-            });
-            [...drone.map((part) => part.gain), breathDepth, swellDepth, waterBand, waterGain, bedFilter, bed, space, feedback, damp, wet, compressor, master].forEach((node) =>
-                node.disconnect()
-            );
+            transport.stop();
+            transport.cancel();
+            transport.bpm.value = TEMPO.rest;
+            for (const node of nodes.reverse()) node.dispose();
+            nodes.length = 0;
         },
     };
 }
 
-/** Glide an AudioParam toward `value` (`glide` ≈ seconds to get there; 0 = at once). */
-function ramp(param, value, now, glide) {
-    param.cancelScheduledValues(now);
-    if (glide <= 0) {
-        param.setValueAtTime(value, now);
-        return;
-    }
-    param.setValueAtTime(param.value, now);
-    param.setTargetAtTime(value, now, glide / 3);
-}
-
-/** `seconds` of brown noise (deep, like water), one channel. */
-function brownNoise(ctx, seconds) {
-    const length = Math.floor(ctx.sampleRate * seconds);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < length; i++) {
-        const white = Math.random() * 2 - 1;
-        last = (last + 0.02 * white) / 1.02;
-        data[i] = last * 3.5;
-    }
-    return buffer;
-}
-
-export { SCALE, MAX_VOICES, HATCH_DELAY };
+export { PENTATONIC, ROOT, TEMPO, HATCH_DELAY, LEVELS, hz };

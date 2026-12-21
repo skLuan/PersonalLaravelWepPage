@@ -1,4 +1,5 @@
-// Test doubles for the unit tests (3D, storage, audio).
+// Test doubles for the unit tests (3D, storage, audio, Tone.js).
+import { vi } from 'vitest';
 import { BoxGeometry, DataTexture, Group, Mesh, MeshStandardMaterial } from 'three';
 
 /**
@@ -158,6 +159,147 @@ function fakeParam(value = 0) {
         },
     };
     return param;
+}
+
+/** A Tone.js Param double: `value` plus every ramp in `events` (`goal` = where it is heading). */
+function fakeToneParam(value = 0) {
+    const param = { value, events: [] };
+    for (const method of ['rampTo', 'linearRampTo', 'exponentialRampTo', 'setValueAtTime']) {
+        param[method] = (v, ...rest) => {
+            param.events.push([method, v, ...rest]);
+            if (method === 'setValueAtTime') param.value = v;
+            return param;
+        };
+    }
+    Object.defineProperty(param, 'goal', {
+        get: () => (param.events.length ? param.events.at(-1)[1] : param.value),
+    });
+    return param;
+}
+
+/**
+ * A Tone.js double for the engine tests (Tone needs real Web Audio). Every
+ * node records its options, connections and calls (`calls`: [method, ...args]);
+ * `tone.nodes` lists them in creation order, `tone.of(kind)` by class name.
+ * Loops keep their callback (`loop.callback(time)` plays one step).
+ */
+export function createFakeTone() {
+    const nodes = [];
+    let now = 10;
+    class Node {
+        constructor(kind, a, b) {
+            this.kind = kind;
+            this.voice = typeof a === 'function' ? a.kind : null; // PolySynth(VoiceClass, options)
+            this.options = this.voice ? b ?? {} : a;
+            if (kind === 'Loop') {
+                this.callback = a;
+                this.options = { interval: b };
+            }
+            const options = typeof this.options === 'object' && this.options ? this.options : {};
+            this.calls = [];
+            this.connections = [];
+            this.state = 'stopped';
+            this.disposed = false;
+            this.gain = fakeToneParam(typeof a === 'number' ? a : 1);
+            this.frequency = fakeToneParam(options.frequency ?? 0);
+            this.depth = fakeToneParam(options.depth ?? 0);
+            this.volume = fakeToneParam(options.volume ?? 0);
+            this.min = options.min;
+            this.max = options.max;
+            nodes.push(this);
+        }
+        #record(method, args) {
+            this.calls.push([method, ...args]);
+            return this;
+        }
+        connect(to) {
+            this.connections.push(to);
+            return this;
+        }
+        chain(...targets) {
+            let from = this;
+            for (const target of targets) {
+                from.connect(target);
+                from = target;
+            }
+            return this;
+        }
+        start(...args) {
+            this.state = 'started';
+            return this.#record('start', args);
+        }
+        stop(...args) {
+            this.state = 'stopped';
+            return this.#record('stop', args);
+        }
+        triggerAttack(...args) {
+            return this.#record('triggerAttack', args);
+        }
+        triggerAttackRelease(...args) {
+            return this.#record('triggerAttackRelease', args);
+        }
+        releaseAll(...args) {
+            return this.#record('releaseAll', args);
+        }
+        dispose() {
+            this.disposed = true;
+            return this;
+        }
+        /** Calls of one method. */
+        called(method) {
+            return this.calls.filter((call) => call[0] === method);
+        }
+    }
+
+    const transport = {
+        state: 'stopped',
+        bpm: fakeToneParam(120),
+        PPQ: 192,
+        ticks: 0,
+        start() {
+            transport.state = 'started';
+        },
+        stop() {
+            transport.state = 'stopped';
+        },
+        cancel: vi.fn(),
+        nextSubdivision: () => now + 0.25,
+    };
+    const destination = new Node('Destination');
+    nodes.length = 0; // the destination is not the engine's
+    const classes = {};
+    const tone = new Proxy(
+        {
+            nodes,
+            transport,
+            destination,
+            setContext: vi.fn(),
+            getTransport: () => transport,
+            getDestination: () => destination,
+            now: () => now,
+            /** Move the clock (seconds). */
+            advance(seconds) {
+                now += seconds;
+            },
+            of: (kind) => nodes.filter((node) => node.kind === kind),
+        },
+        {
+            get(target, name) {
+                if (name in target || typeof name !== 'string') return target[name];
+                // Any other name is a node class (Gain, PolySynth, FMSynth, Loop…).
+                classes[name] ??= Object.assign(
+                    class extends Node {
+                        constructor(a, b) {
+                            super(name, a, b);
+                        }
+                    },
+                    { kind: name }
+                );
+                return classes[name];
+            },
+        }
+    );
+    return tone;
 }
 
 /**

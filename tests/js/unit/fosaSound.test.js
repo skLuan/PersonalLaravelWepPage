@@ -1,139 +1,197 @@
-// La Fosa's sound (plan E13b): the Web Audio engine (fosa/sound.js) against a
-// fake AudioContext, and the switch (fosa/soundSwitch.js): off by default,
+// La Fosa's sound (plan E13b): the Tone.js engine (fosa/sound.js) against a
+// fake Tone, and the switch (fosa/soundSwitch.js): off by default,
 // started from a gesture, only where a school swims, silent when hidden.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOSA_KEY, SIM_EVENT, STATS_EVENT, createProgress } from '../../../resources/js/fosa/progress.js';
-import { HATCH_DELAY, MAX_VOICES, SCALE, createAbyssSound } from '../../../resources/js/fosa/sound.js';
+import { FOSA_KEY, MUSIC_EVENT, SIM_EVENT, STATS_EVENT, createProgress } from '../../../resources/js/fosa/progress.js';
+import { HATCH_DELAY, LEVELS, ROOT, TEMPO, createAbyssSound, hz } from '../../../resources/js/fosa/sound.js';
 import { initSound } from '../../../resources/js/fosa/soundSwitch.js';
-import { FakeAudioContext, fakeStorage } from './support.js';
+import { FakeAudioContext, createFakeTone, fakeStorage } from './support.js';
 
-const oscillators = (ctx) => ctx.nodes.filter((node) => node.kind === 'oscillator');
-const byFrequency = (ctx, hz) => oscillators(ctx).filter((osc) => Math.abs(osc.frequency.value - hz) < 0.01);
-const reaching = (ctx, kind, target) => ctx.nodes.filter((node) => node.connections.includes(target) && (!kind || node.kind === kind));
+const fedSchool = { alive: 5, maxAlive: 5, hunger: 1, generation: 1, ending: false };
 
-describe('La Fosa sound engine', () => {
-    let ctx;
+describe('La Fosa sound engine (Tone.js)', () => {
+    let tone;
     let engine;
+    let roll;
+    const context = { fake: 'AudioContext' };
+    const poly = (voice, volume) => tone.of('PolySynth').find((n) => n.voice === voice && n.options.volume === volume);
+    const pad = () => poly('Synth', LEVELS.pad);
+    const arp = () => poly('FMSynth', LEVELS.arp);
+    const bell = () => poly('FMSynth', LEVELS.bell);
+    const star = () => poly('AMSynth', LEVELS.star);
+    const master = () => tone.of('Gain')[0];
+    const padBus = () => tone.of('Gain')[1];
+    const [melody, heartbeat] = [() => tone.of('Loop')[0], () => tone.of('Loop')[1]];
+    const melodyTone = () => tone.of('Filter').find((n) => n.options.Q === 0.5);
+    const notes = (node, method = 'triggerAttackRelease') => node.called(method).map((call) => call[1]);
+
     beforeEach(() => {
-        ctx = new FakeAudioContext();
-        engine = createAbyssSound(ctx, { random: () => 0.5 });
+        tone = createFakeTone();
+        roll = 0.5;
+        engine = createAbyssSound(context, { Tone: tone, random: () => roll });
     });
 
-    it('builds the abyss once: a drone, its breathing and the water, all silent until started', () => {
-        const master = reaching(ctx, 'gain', ctx.destination)[0];
-        expect(master.gain.value).toBe(0);
-        expect(byFrequency(ctx, 55)).toHaveLength(1); // the low A
-        expect(byFrequency(ctx, 164.81)).toHaveLength(2); // its fifth, two voices that beat when hungry
-        const water = ctx.nodes.find((node) => node.kind === 'buffer');
-        expect(water.loop).toBe(true);
-        expect(water.buffer.getChannelData(0).some((sample) => sample !== 0)).toBe(true); // brown noise
-        expect(ctx.playing).toHaveLength(8); // 5 drone voices, 2 slow LFOs, the water
-        expect(engine.playing).toBe(false);
+    it('needs Tone, and plays on the page’s AudioContext', () => {
+        expect(() => createAbyssSound(context, {})).toThrow();
+        expect(tone.setContext).toHaveBeenCalledWith(context);
+        createAbyssSound(null, { Tone: createFakeTone() }); // offline renders keep Tone's own context
     });
 
-    it('fades in on start and out on stop', () => {
-        const master = reaching(ctx, 'gain', ctx.destination)[0];
+    it('builds everything silent: nothing sounds, nothing runs, until started', () => {
+        expect(master().gain.value).toBe(0);
+        expect(pad().calls).toHaveLength(0);
+        expect(tone.of('Noise')[0].state).toBe('stopped');
+        expect(tone.transport.state).toBe('stopped');
+        expect(tone.transport.bpm.value).toBe(TEMPO.rest);
+        expect(melody().calls).toEqual([['start', 0]]); // waits on the clock
+    });
+
+    it('fades in on start (the pad, the water, the clock) and out on stop', () => {
         engine.start();
         expect(engine.playing).toBe(true);
-        expect(master.gain.goal).toBeCloseTo(0.42);
+        expect(master().gain.goal).toBe(LEVELS.master);
+        expect(tone.transport.state).toBe('started');
+        expect(notes(pad(), 'triggerAttack')[0].map(Math.round)).toEqual([110, 165, 247, 277]); // A add9
+        for (const kind of ['Oscillator', 'Noise', 'AutoFilter', 'LFO', 'Chorus']) expect(tone.of(kind)[0].state).toBe('started');
+        engine.start(); // twice: no second pad
+        expect(pad().called('triggerAttack')).toHaveLength(1);
+
         engine.stop();
-        expect(master.gain.goal).toBe(0);
+        expect(engine.playing).toBe(false);
+        expect(master().gain.goal).toBe(0);
     });
 
     it('plays nothing for events while silent', () => {
+        for (const type of ['born', 'caught', 'starved', 'cycleEnd', 'hatch']) engine.sim(type);
+        expect(bell().calls).toHaveLength(0);
+        expect(tone.of('MembraneSynth')[0].calls).toHaveLength(0);
+        expect(engine.ending).toBe(false);
+    });
+
+    it('turns each event into its instrument, the bells on the beat', () => {
+        engine.start();
         engine.sim('born');
+        const born = bell().called('triggerAttackRelease');
+        expect(born).toHaveLength(2);
+        expect(born[0][3]).toBe(tone.now() + 0.25); // the next eighth note of the clock
+        expect(born[1][3]).toBeGreaterThan(born[0][3]);
+        for (const [, hz] of born) expect(hz).toBeGreaterThan(400);
+
         engine.sim('caught');
-        expect(engine.voices).toBe(0);
+        const [thump] = tone.of('MembraneSynth');
+        expect(notes(thump)[0]).toBeCloseTo(110, 0);
+        expect(tone.of('NoiseSynth')[0].calls).toHaveLength(1);
+
+        engine.sim('starved');
+        const sink = tone.of('MonoSynth')[0];
+        expect(sink.called('triggerAttackRelease')[0][2]).toBe(2.6); // as long as the squid's fall
+        expect(sink.frequency.events.at(-1)[0]).toBe('exponentialRampTo');
+        expect(sink.frequency.goal).toBeLessThan(notes(sink)[0]); // sinking
+
+        engine.sim('nonsense');
+        expect(bell().calls).toHaveLength(2);
     });
 
-    it('turns each event into a few short notes that free themselves', () => {
+    it('the school’s melody: one scale step per squid alive, none without squids', () => {
         engine.start();
-        const before = ctx.nodes.length;
-        engine.sim('born'); // a bell: a note + a faint partial
-        expect(engine.voices).toBe(2);
-        const bell = oscillators(ctx).filter((osc) => ctx.nodes.indexOf(osc) >= before);
-        expect(SCALE).toContain(bell[0].frequency.events[0][1]);
-        engine.sim('starved'); // a tone that sinks for as long as the squid does
-        const sinking = oscillators(ctx).at(-1);
-        expect(sinking.frequency.events.find((event) => event[0] === 'exp')[1]).toBe(110);
-        expect(sinking.stopAt).toBeCloseTo(2.65);
-        engine.sim('caught'); // a thump + a breath of noise
-        expect(engine.voices).toBe(5);
-
-        ctx.advance(3);
-        expect(engine.voices).toBe(0);
-        expect(ctx.nodes.slice(before).every((node) => node.disconnected)).toBe(true);
+        roll = 0; // every step sounds
+        const pitches = (alive, steps = 40) => {
+            engine.stats({ ...fedSchool, alive });
+            arp().calls.length = 0;
+            for (let i = 0; i < steps; i++) melody().callback(i);
+            return new Set(notes(arp()).map(Math.round));
+        };
+        expect(pitches(0).size).toBe(0);
+        expect(pitches(2).size).toBe(2);
+        expect(pitches(10).size).toBe(10);
+        expect(pitches(5).size).toBe(5);
+        roll = 0.99; // a sparse school skips most steps
+        expect(pitches(5).size).toBe(0);
     });
 
-    it('never plays more than MAX_VOICES at once', () => {
-        engine.start();
-        for (let i = 0; i < 40; i++) engine.sim('born');
-        expect(engine.voices).toBe(MAX_VOICES);
-    });
-
-    it('the end of a cycle: the drone dims, the star chord swells, a heartbeat quickens; the hatch undoes it', () => {
+    it('the end of a cycle: the pad dims, the star swells, the heartbeat and the clock quicken; the hatch undoes it', () => {
         engine.start();
         engine.sim('cycleEnd');
-        const bed = ctx.nodes.find((node) => node.kind === 'gain' && node.gain.events.some((e) => e[0] === 'target' && e[1] === 0.3));
-        expect(bed).toBeDefined();
-        const chord = [220, 277.18, 329.63, 493.88].map((hz) => byFrequency(ctx, hz).at(-1)); // the newest (the drone has a 220 too)
-        expect(chord.every((osc) => osc.started === 0 && osc.stopAt === null)).toBe(true);
-        const heart = byFrequency(ctx, 62)[0];
-        const pulse = heart.connections[0];
-        const beats = pulse.gain.events.filter((e) => e[0] === 'linear').map((e) => e[2]);
-        expect(beats.length).toBeGreaterThanOrEqual(5);
-        expect(beats[0]).toBeGreaterThan(HATCH_DELAY * 0.5);
-        expect(beats.at(-1)).toBeLessThan(HATCH_DELAY + 0.1);
-        const gaps = beats.slice(1).map((t, i) => t - beats[i]);
-        expect(gaps.every((gap, i) => i === 0 || gap <= gaps[i - 1] + 1e-9)).toBe(true); // quickening
+        expect(engine.ending).toBe(true);
+        expect(padBus().gain.goal).toBe(0.3);
+        expect(notes(star(), 'triggerAttack')[0]).toHaveLength(4);
+        expect(heartbeat().called('start')).toEqual([['start', '@4n']]);
+        expect(tone.transport.bpm.events.at(-1)).toEqual(['rampTo', TEMPO.ending, HATCH_DELAY]);
+        roll = 0;
+        melody().callback(0); // the melody waits for the hatch
+        expect(arp().calls).toHaveLength(0);
+        engine.sim('cycleEnd'); // once
+        expect(star().called('triggerAttack')).toHaveLength(1);
 
-        ctx.advance(HATCH_DELAY);
         engine.sim('hatch');
-        expect(bed.gain.events.at(-1)).toEqual(['linear', 1, HATCH_DELAY + 2.8]); // the drone comes back with the rise
-        expect(chord.every((osc) => osc.stopAt > HATCH_DELAY && osc.stopAt < HATCH_DELAY + 4)).toBe(true);
-        expect(engine.voices).toBe(10); // the arpeggio: five bells
-        ctx.advance(5);
-        expect(chord.every((osc) => osc.ended && osc.disconnected)).toBe(true);
-        expect(engine.voices).toBe(0);
+        expect(engine.ending).toBe(false);
+        expect(bell().called('triggerAttackRelease')).toHaveLength(5); // the arpeggio
+        expect(star().called('releaseAll')).toHaveLength(1);
+        expect(heartbeat().called('stop')).toHaveLength(1);
+        expect(padBus().gain.goal).toBe(1);
+        expect(tone.transport.bpm.goal).toBe(TEMPO.rest);
     });
 
-    it('hunger makes the fifth beat; night darkens the water and the filter', () => {
-        const [steady, fifth] = byFrequency(ctx, 164.81);
-        const filter = fifth.connections[0].connections[0];
-        expect(steady.detune.events).toEqual([]); // the one it beats against
-        engine.stats({ alive: 5, maxAlive: 5, hunger: 1, generation: 1, ending: false });
-        const dayCutoff = filter.frequency.goal;
-        engine.stats({ alive: 5, maxAlive: 5, hunger: 0, generation: 1, ending: false });
-        expect(fifth.detune.goal).toBe(24);
-        expect(filter.frequency.goal).toBeLessThan(dayCutoff);
-        engine.stats({ alive: 5, maxAlive: 5, hunger: 1, generation: 1, ending: false });
+    it('a cycle end announced by the stats starts the ending too (a page opened mid-cycle)', () => {
+        engine.start();
+        engine.stats({ ...fedSchool, alive: 0, ending: true });
+        expect(engine.ending).toBe(true);
+    });
+
+    it('hunger makes the pad queasy and the melody dull; night darkens it', () => {
+        const queasy = tone.of('Vibrato')[0];
+        engine.stats({ ...fedSchool, hunger: 0 });
+        expect(queasy.depth.goal).toBeCloseTo(0.35);
+        const hungry = melodyTone().frequency.goal;
+        engine.stats({ ...fedSchool, hunger: 1 });
+        expect(queasy.depth.goal).toBe(0);
+        expect(melodyTone().frequency.goal).toBeGreaterThan(hungry);
+
+        const day = melodyTone().frequency.goal;
         engine.setDark(true);
-        expect(filter.frequency.goal).toBeLessThan(dayCutoff);
+        expect(melodyTone().frequency.goal).toBeLessThan(day);
+        expect(tone.of('LFO')[0].max).toBeLessThan(LEVELS.day.pad * 1.4);
     });
 
-    it('glints more often with more squids, never while a cycle ends', () => {
-        let roll = 0.1;
-        engine = createAbyssSound(new FakeAudioContext(), { random: () => roll });
+    it('follows a song: tempo (clamped), key and beat', () => {
         engine.start();
-        engine.stats({ alive: 2, hunger: 1, ending: false }); // 0.1 ≥ 0.03 + 0.017 × 2: no glint
-        expect(engine.voices).toBe(0);
-        engine.stats({ alive: 10, hunger: 1, ending: false }); // 0.1 < 0.2: a glint
-        expect(engine.voices).toBe(1);
-        engine.stats({ alive: 10, hunger: 1, ending: true });
-        expect(engine.voices).toBe(1);
-        roll = 0.9;
-        engine.stats({ alive: 10, hunger: 1, ending: false });
-        expect(engine.voices).toBe(1);
+        engine.setTempo(128);
+        expect(engine.tempo).toBe(128);
+        expect(tone.transport.bpm.goal).toBe(128);
+        engine.setTempo(400);
+        expect(engine.tempo).toBe(TEMPO.max);
+        engine.setTempo(Number.NaN);
+        expect(engine.tempo).toBe(TEMPO.max);
+
+        const sub = tone.of('Oscillator')[0];
+        engine.setKey(62); // D
+        expect(sub.frequency.goal).toBeCloseTo(hz(ROOT - 12 + 5), 3); // D1, the nearest D to A1
+        expect(pad().called('releaseAll')).toHaveLength(1);
+        expect(pad().called('triggerAttack')).toHaveLength(2);
+        engine.setKey(74); // the same key an octave up: nothing changes
+        expect(pad().called('triggerAttack')).toHaveLength(2);
+
+        tone.transport.ticks = 192 * 3 + 40; // 40 ticks past beat 4
+        engine.beat();
+        expect(tone.transport.ticks).toBe(192 * 3);
+        tone.transport.ticks = 192 * 3 + 5; // close enough: left alone
+        engine.beat();
+        expect(tone.transport.ticks).toBe(192 * 3 + 5);
     });
 
-    it('dispose stops every source and disconnects every node', () => {
+    it('dispose stops the clock and frees every node; later calls do nothing', () => {
         engine.start();
-        engine.sim('cycleEnd');
+        const count = tone.nodes.length;
         engine.dispose();
-        ctx.advance(1);
-        expect(ctx.playing).toHaveLength(0);
-        const graph = ctx.nodes.filter((node) => node.kind !== 'destination');
-        expect(graph.every((node) => node.disconnected)).toBe(true);
+        expect(tone.nodes.filter((n) => n.disposed)).toHaveLength(count);
+        expect(tone.transport.state).toBe('stopped');
+        expect(tone.transport.cancel).toHaveBeenCalled();
+        engine.start();
+        engine.sim('born');
+        engine.stats(fedSchool);
+        engine.dispose();
+        expect(engine.playing).toBe(false);
+        expect(bell().calls).toHaveLength(0);
     });
 });
 
@@ -257,6 +315,26 @@ describe('La Fosa sound switch', () => {
         document.dispatchEvent(new Event('themechange'));
         expect(engine.setDark).toHaveBeenLastCalledWith(true);
         document.documentElement.classList.remove('dark');
+    });
+
+    it('follows the lab’s music: tempo, key and beat', async () => {
+        setup({ saved: { sound: true } });
+        school();
+        window.dispatchEvent(new Event('click'));
+        await sound.loading;
+        const engine = engines[0];
+        Object.assign(engine, { setTempo: vi.fn(), setKey: vi.fn(), beat: vi.fn() });
+        const music = (detail) => document.dispatchEvent(new CustomEvent(MUSIC_EVENT, { detail }));
+        music({ type: 'tempo', bpm: 124 });
+        music({ type: 'key', midi: 62 });
+        music({ type: 'beat' });
+        expect(engine.setTempo).toHaveBeenCalledWith(124);
+        expect(engine.setKey).toHaveBeenCalledWith(62);
+        expect(engine.beat).toHaveBeenCalledTimes(1);
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        music({ type: 'beat' }); // silent: no beat
+        expect(engine.beat).toHaveBeenCalledTimes(1);
     });
 
     it('falls silent when the tab is hidden or the school leaves, and suspends the context after the fade', async () => {
