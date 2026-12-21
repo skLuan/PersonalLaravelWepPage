@@ -29,6 +29,38 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-20: Sound on Tone.js, music mode in the lab, /demo
+
+**Branch:** `claude/exciting-meitner-7l8lvm` (from `develop` = 5b19a9e) · **Goal:** Luan wasn't convinced by the sounds and asked about libraries (Tone.js, howler, …) and a future space for DJs. Asked for: (1) the engine on Tone.js, (2) a music mode in `/lab`, (3) the lab brought up to date with home/blog, (4) a `/demo` route: home's 3D only, production, no debug.
+
+### Done
+- **Sound on Tone.js** (`fosa/sound.js`, `soundSwitch.js`): same events and rules; now on a clock (72 BPM) in A minor pentatonic: pad + chorus + breathing filter, sub, water, a melody that walks one step per squid alive, two bells per birth, falling tone per starved squid, thump + hiss per catch, end of cycle = pad dims, chord, tempo climbs to 116 with a heartbeat, hatch arpeggio. Tone is imported from `tone/build/esm/classes.js` + `core/Global.js` (the index creates its own `AudioContext` at import) and wraps the page's context. `tone@^15` added to `package.json`.
+- **Music mode** (`resources/js/music/{beat,input,midi}.js`, `systems/{musicPanel,MusicReactor}.js`): song file / line in / Web MIDI → squid speed, glow, swim beat, jelly plankton; MIDI notes drop pellets, CC1 intensity, CC2 time scale, clock = tempo; beats/tempo/key sent as `fosa:music`, which the sound follows.
+- **Lab catch-up:** home's plant pattern (every 36 units down the page), lures, the pink path line (`config.showPath`); publishes stats/sim (`EcosystemDriver` `publish` option, stats carry `saved: false`, the HUD ignores them) so the sound plays there.
+- **`/{locale}/demo`** (`DemoLevel`, `demo.blade.php`, `@section('bare')` in the layout): no navbar/footer/skip link/HUD, centred school, hidden path, 4 plants + 2 lures, saves nothing, autopilot figure eight after 6 s idle.
+- Fixed a leak found by the new memory test: `DemoLevel` registered its listeners on the world's signal (4 document listeners per load); now its own `AbortController`. The same rule was wrong in `CLAUDE.md` and `development.md`; corrected.
+- Docs: architecture (routes, fosa, music, demo, bare layout), ecosystem (Sound), plan (E13c, E15, E16 ticked; E15b, E16b added), development (tests), CLAUDE.md.
+
+### ✅ Works (verified)
+- `npm test`: 17 files, 202 passed. `php artisan test`: 103 passed (431 assertions), incl. `DemoPageTest`. Memory suite (local Chromium, temporary config): 11 passed, incl. demo steady state and home → lab → demo ×12 (0 listeners, 0 GL objects).
+- `npx vite build`: sound chunk 2.5 kB gz, Tone chunks 45.6 + 35.5 kB gz, loaded only when the sound is on.
+- Offline Tone render: no NaN/errors, peak −10.6 dBFS.
+- Real app in Chromium (built assets, `php artisan serve`): lab + synthetic 124 BPM song → panel shows 124 BPM, beat/tempo/key events, squid speed 3 → ~5.2, glow ~0.4, 2 AudioContexts running, La Fosa ≈ −30 dBFS RMS under the song (≈ −11). Demo on desktop/day/phone: no nav/footer/panels, no scroll, no app errors, autopilot moves the jelly.
+
+### ❌ Broken / not working
+- Nothing known.
+
+### ❔ Not verified
+- How it sounds on real speakers (only offline renders and levels). Whether Luan likes the new sound.
+- Real MIDI hardware/DAW clock, a real line in, real songs (only a synthetic test song).
+- Safari (no Web MIDI), Firefox, iOS/Android audio.
+
+### Next
+- Luan listens to home/lab with sound on and tunes `LEVELS`.
+- E15b: music mode on `/demo` for projector/VJ use, OSC bridge, test with real machines. E16b: sound switch / way out on the demo?
+
+---
+
 ## 2026-12-19 (2): La Fosa's sound (E13b), the free half
 
 **Branch:** `claude/exciting-meitner-7l8lvm` · **Goal:** Luan offered half of the remaining session for whatever I wanted. I chose to give La Fosa a voice: a generated soundscape that plays what the ecosystem does (plan E13b), off by default, in one commit that is easy to keep, tune or drop.
