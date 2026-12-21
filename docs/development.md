@@ -195,7 +195,7 @@ Until 2026-11 the whole app sat inside `public_html/` behind a redirect `.htacce
 
 **Trigger:** every push to `main`, or by hand from *Actions → Deploy to Hostinger → Run workflow*.
 
-**Tests (`tests.yml`).** Runs on pull requests, pushes to `develop/**`, by hand, and as the first job of every deploy. PHP 8.4 + a MariaDB 11.4 service container (not SQLite: the old `laravel_fulltext` migration uses `FULLTEXT`). Steps: `composer install`, `key:generate`, `artisan optimize` + `optimize:clear` (fails on duplicate route names or Blade parse errors), `php artisan test`. Two parallel jobs run the JS suites: `js` (`npm test`, Node 22) and `memory` (`npm run test:memory` inside `mcr.microsoft.com/playwright:v1.49.1-noble`). If any job fails, nothing is deployed.
+**Tests (`tests.yml`).** Runs only as the first job of every deploy (push to `main`) or by hand (*Actions → Tests → Run workflow*, any branch). Pull requests and `develop/**` pushes don't trigger it, to save Actions minutes (since 2026-12-21): run the suites locally before merging. PHP 8.4 + a MariaDB 11.4 service container (not SQLite: the old `laravel_fulltext` migration uses `FULLTEXT`). Steps: `composer install`, `key:generate`, `artisan optimize` + `optimize:clear` (fails on duplicate route names or Blade parse errors), `php artisan test`. Two parallel jobs run the JS suites: `js` (`npm test`, Node 22) and `memory` (`npm run test:memory` inside `mcr.microsoft.com/playwright:v1.49.1-noble`). If any job fails, nothing is deployed.
 
 **What the deploy job does:**
 0. Checks the secrets, the layout above (`artisan` in `HOSTINGER_DEPLOY_PATH`, `public_html -> public`, `public/storage` only pointing at `storage/app/public`) and the server's CLI PHP (fails below 8.2, warns if it isn't 8.4).

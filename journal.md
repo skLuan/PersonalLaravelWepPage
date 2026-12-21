@@ -29,6 +29,28 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-21: CI tests only for main
+
+**Branch:** `claude/actions-tests-main-only-a3169d` · **Goal:** Luan: run the Actions tests only on `main`, to save costs.
+
+### Done
+- `.github/workflows/tests.yml`: removed the `push: develop/**` and `pull_request` triggers. It now runs only via `workflow_call` (the first job of `deploy.yml`, push to `main`) and `workflow_dispatch` (by hand, any branch). `deploy.yml` unchanged, so a deploy still waits for the PHP, JS and memory jobs.
+- Docs updated: `docs/development.md` (Deployment → Tests), `docs/architecture.md`, `docs/plan.md` (#15 note).
+
+### ✅ Works (verified)
+- Both workflow files parse as YAML; `tests.yml` triggers are `workflow_call` + `workflow_dispatch`.
+
+### ❌ Broken / not working
+- Nothing known. Trade-off: PRs into `main` get no CI check now; a broken merge is caught by the deploy's test job (nothing is uploaded), not before the merge.
+
+### ❔ Not verified
+- No run on GitHub yet (needs a push to `main` or a manual run).
+
+### Next
+- Run `php artisan test`, `npm test` and `npm run test:memory` locally before merging into `main`.
+
+---
+
 ## 2026-12-11 (2): lab, Space holds the jelly, W A S D move it
 
 **Branch:** `claude/3d-interactive-ecosystem-cb1271` · **Goal:** Luan: hold jelly on the space bar; while held, W A S D move the avatar.

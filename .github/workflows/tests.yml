@@ -1,15 +1,14 @@
 name: Tests
 
-# Runs on PRs and on pushes to develop branches. Pushes to main don't trigger it
-# directly: deploy.yml calls this workflow first, so main is tested once.
+# Only runs for main, to save Actions minutes: deploy.yml calls this workflow
+# on every push to main (and nothing deploys if it fails). PRs and develop
+# branches don't trigger it; run it by hand (Run workflow) on any branch, or
+# locally (docker compose exec app php artisan test, npm test, npm run test:memory).
 #
 # Same stack as the dev container and Hostinger: PHP 8.4 + MariaDB 11.4.
 # MariaDB, not SQLite: the old laravel_fulltext migration uses FULLTEXT indexes.
 
 on:
-  push:
-    branches: ['develop/**']
-  pull_request:
   workflow_call:
   workflow_dispatch:
 
