@@ -102,6 +102,8 @@ class World {
         this.motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
         /** The visitor chose to animate anyway (a game's "play" button). */
         this.motionAllowed = false;
+        /** A level holds the loop (a game's start or pause menu): still frame, no ticks. */
+        this.held = false;
         this.motionQuery?.addEventListener?.("change", () => this.#syncLoop(), { signal });
 
         if (debug) this.#enableDebug(signal);
@@ -118,6 +120,15 @@ class World {
     /** Animate even with reduced motion: only on the visitor's explicit request (a game). */
     allowMotion() {
         this.motionAllowed = true;
+        this.#syncLoop();
+    }
+
+    /**
+     * Hold (or release) the loop for the current level: a game's pause.
+     * The canvas keeps a still frame; unloading the level releases it.
+     */
+    hold(held = true) {
+        this.held = Boolean(held);
         this.#syncLoop();
     }
 
@@ -165,6 +176,10 @@ class World {
         this.food.clear();
         this.level.dispose();
         this.level = null;
+        if (this.held) {
+            this.held = false;
+            this.#syncLoop();
+        }
     }
 
     start() {
@@ -203,7 +218,12 @@ class World {
 
     /** Animate only while started, visible, and motion is allowed. */
     #syncLoop() {
-        const animate = this.running && !this.disposed && document.visibilityState !== "hidden" && (!this.reducedMotion || this.motionAllowed);
+        const animate =
+            this.running &&
+            !this.disposed &&
+            !this.held &&
+            document.visibilityState !== "hidden" &&
+            (!this.reducedMotion || this.motionAllowed);
         if (animate) {
             this.loop.start();
         } else {

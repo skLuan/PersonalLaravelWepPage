@@ -1,10 +1,9 @@
 import { Level } from "../../levels/Level.js";
 import { CowGame } from "./CowGame.js";
 import { CowSound } from "./audio.js";
+import { CowMenu } from "./menu.js";
 import { createHerd, createPasture, createPoopPiles, createUfo } from "./meshes.js";
 
-/** Seconds between HUD refreshes. */
-const HUD_EVERY = 0.15;
 /** Keyboard flight, in screen pixels per second. */
 const KEY_SPEED = 420;
 const MOVE_KEYS = {
@@ -17,8 +16,8 @@ const MOVE_KEYS = {
     KeyD: [1, 0],
     ArrowRight: [1, 0],
 };
-/** Presses on these don't fire the beam (links, buttons, the HTML UI overlay…). */
-const UI = "a, button, input, select, textarea, label, summary, nav, header, footer, [data-cow-ui], [data-cow-hud]";
+/** Presses on these don't fire the beam (links, buttons, the HTML menu…). */
+const UI = "a, button, input, select, textarea, label, summary, nav, header, footer, [data-cow-ui]";
 /**
  * The camera keeps at least this much of the field in view (half sizes, world
  * units); portrait screens (phones) settle for a narrower field.
@@ -36,9 +35,13 @@ const LOW_ENERGY = 0.2;
  * cows with a held click / held touch (or Space).
  *
  * The rules live in CowGame (no three.js, ADR 0002); this level draws them,
- * plays them (CowSound, ADR 0004) and reads the input. It hides the World's
- * submarine and comb jelly, and tilts the camera (placeCamera). The first
- * press starts the sound and, with reduced motion, the game (ADR 0006).
+ * plays them (CowSound, ADR 0004), reads the input and drives the page's menu
+ * (CowMenu, ADR 0008). It hides the World's submarine and comb jelly, and
+ * tilts the camera (placeCamera).
+ *
+ * States: `intro` (start screen, loop held) → `playing` ⇄ `paused` (menu,
+ * loop held). Without a menu on the page it plays at once, and the first
+ * press starts the sound and, with reduced motion, the loop (ADR 0006).
  * Only the mute choice is saved.
  */
 class CowLevel extends Level {
@@ -60,8 +63,8 @@ class CowLevel extends Level {
     };
 
     async load() {
-        const { game: options } = this.config;
-        this.game = new CowGame({ seed: options.seed, config: options.config });
+        this.rounds = 0;
+        this.game = this.#newGame();
         const rules = this.game.config;
 
         this.pasture = createPasture(this.game.patches);
@@ -77,13 +80,26 @@ class CowLevel extends Level {
         this.pressed = { pointer: false, touch: false, key: false };
         this.keys = new Set();
         this.boundsDirty = true;
-        this.sinceHud = HUD_EVERY;
         this.events = new AbortController();
         this.disposables.push({ dispose: () => this.events.abort() });
 
+        this.state = "playing";
+        this.menu = null;
         if (typeof document !== "undefined") {
-            this.hud = this.#findHud(document);
+            this.menu = CowMenu.find(document, {
+                signal: this.events.signal,
+                onPlay: () => this.play(),
+                onPause: () => this.pause(),
+                onRestart: () => this.restart(),
+                onSound: () => this.toggleSound(),
+            });
             this.#listen(document);
+        }
+        if (this.menu) {
+            this.state = "intro";
+            this.world.hold(true);
+            this.menu.setSound(!this.sound.muted);
+            this.menu.open("intro", { focus: false });
         }
         // For the console: window.__cow.game is the running game.
         if (typeof window !== "undefined") {
@@ -97,6 +113,44 @@ class CowLevel extends Level {
     /** Is the beam button held (mouse, touch or Space)? */
     get beamHeld() {
         return this.pressed.pointer || this.pressed.touch || this.pressed.key;
+    }
+
+    get playing() {
+        return this.state === "playing";
+    }
+
+    /** Start or resume: closes the menu, releases the loop, starts the sound (a user gesture). */
+    play() {
+        this.state = "playing";
+        this.#begin();
+        this.menu?.close();
+        this.world.hold(false);
+    }
+
+    /** Hold the loop and open the menu with the score. */
+    pause() {
+        if (!this.playing || !this.menu) return;
+        this.state = "paused";
+        this.#release();
+        this.sound.suspend();
+        this.world.hold(true);
+        this.menu.open("paused", { score: this.game.score });
+    }
+
+    /** A new round (next seed: another pasture), then play. */
+    restart() {
+        this.rounds++;
+        this.game = this.#newGame();
+        this.boundsDirty = true;
+        this.#measure();
+        this.#draw(0);
+        this.play();
+    }
+
+    toggleSound() {
+        const muted = this.sound.toggleMute();
+        this.menu?.setSound(!muted);
+        return !muted;
     }
 
     /** A tilted view that keeps the whole field on screen, phones included. */
@@ -125,27 +179,20 @@ class CowLevel extends Level {
         for (const event of events) this.sound.play(event);
         this.sound.update(this.game, delta);
         this.#draw(delta);
-
-        this.sinceHud += delta;
-        if (this.sinceHud >= HUD_EVERY) {
-            this.sinceHud = 0;
-            this.#updateHud();
-        }
     }
 
-    /**
-     * The playable rect: the part of the ground the canvas shows (minus a thin
-     * band at the far edge), and under an HTML HUD when one spans the screen.
-     */
+    #newGame() {
+        const { seed, config } = this.config.game;
+        return new CowGame({ seed: seed + this.rounds, config });
+    }
+
+    /** The playable rect: the part of the ground the canvas shows, minus a thin band at the far edge. */
     #measure() {
         const pointer = this.world.pointer;
         const rect = pointer?.getRect();
         if (!rect?.width || !rect?.height) return;
         const { left, top, width, height } = rect;
-        let skip = height * FAR_MARGIN;
-        const hud = this.hud?.root.getBoundingClientRect?.();
-        if (hud?.width > width * 0.6) skip = Math.min(height * 0.5, Math.max(skip, hud.bottom - top));
-        const far = pointer.project(left + width / 2, top + skip);
+        const far = pointer.project(left + width / 2, top + height * FAR_MARGIN);
         const near = pointer.project(left + width / 2, top + height);
         // The near edge is the narrowest (perspective): its corners bound x.
         const nearLeft = pointer.project(left, top + height);
@@ -199,54 +246,7 @@ class CowLevel extends Level {
         );
     }
 
-    /**
-     * An optional HTML HUD (`[data-cow-hud]` with data-cow-* parts). The page
-     * has none now (feedback is in the scene, ADR 0003); kept for the HTML UI.
-     */
-    #findHud(doc) {
-        const root = doc.querySelector("[data-cow-hud]");
-        if (!root) return null;
-        return {
-            root,
-            energy: root.querySelector("[data-cow-energy]"),
-            meter: root.querySelector("[data-cow-meter]"),
-            abducted: root.querySelector("[data-cow-abducted]"),
-            poops: root.querySelector("[data-cow-poops]"),
-            status: root.querySelector("[data-cow-status]"),
-            last: {},
-        };
-    }
-
-    #updateHud() {
-        const hud = this.hud;
-        if (!hud) return;
-        const game = this.game;
-        const percent = Math.round(game.ufo.energy * 100);
-        let status = "hint";
-        if (game.holding) status = "lifting";
-        else if (game.ufo.energy <= 0) status = "empty";
-        else if (game.ufo.beam && game.ufo.speed >= game.config.beam.holdSpeed) status = "fast";
-        else if (game.ufo.noise > 0.35) status = "loud";
-
-        const write = (key, element, apply) => {
-            if (!element) return;
-            const value = key === "energy" ? percent : key === "status" ? status : game.score[key];
-            if (hud.last[key] === value) return;
-            hud.last[key] = value;
-            apply(element, value);
-        };
-        write("energy", hud.energy, (element, value) => {
-            element.style.width = `${value}%`;
-            hud.meter?.setAttribute("aria-valuenow", String(value));
-            hud.root.dataset.energy = value <= 15 ? "low" : "ok";
-        });
-        write("abducted", hud.abducted, (element, value) => (element.textContent = String(value)));
-        write("poops", hud.poops, (element, value) => (element.textContent = String(value)));
-        // The messages come translated in data-* attributes (data-hint, data-empty, …).
-        write("status", hud.status, (element, value) => (element.textContent = element.dataset[value] ?? ""));
-    }
-
-    /** The first press (and any later one, for Safari) unlocks sound; with reduced motion it starts the game. */
+    /** A user gesture: unlocks sound (again, for Safari); with reduced motion it starts the loop. */
     #begin() {
         if (!this.started) {
             this.started = true;
@@ -255,7 +255,13 @@ class CowLevel extends Level {
         if (!this.sound.running) this.sound.start();
     }
 
-    /** Held mouse button / touch / Space = beam. W A S D or arrows fly. M mutes. */
+    /** Let go of every held input (pause, blur). */
+    #release() {
+        this.pressed = { pointer: false, touch: false, key: false };
+        this.keys.clear();
+    }
+
+    /** Held mouse button / touch / Space = beam. W A S D or arrows fly. M mutes. Esc / P pause. */
     #listen(doc) {
         const signal = this.events.signal;
         const onUi = (event) => Boolean(event.target?.closest?.(UI));
@@ -264,7 +270,7 @@ class CowLevel extends Level {
         doc.addEventListener(
             "pointerdown",
             (event) => {
-                if (event.pointerType === "touch" || event.button !== 0 || onUi(event)) return;
+                if (!this.playing || event.pointerType === "touch" || event.button !== 0 || onUi(event)) return;
                 this.#begin();
                 this.pressed.pointer = true;
             },
@@ -277,7 +283,7 @@ class CowLevel extends Level {
         doc.addEventListener(
             "touchstart",
             (event) => {
-                if (onUi(event)) return;
+                if (!this.playing || onUi(event)) return;
                 this.#begin();
                 this.pressed.touch = true;
             },
@@ -291,7 +297,17 @@ class CowLevel extends Level {
             "keydown",
             (event) => {
                 if (typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
-                if (event.code === "Space") {
+                if ((event.code === "Escape" || event.code === "KeyP") && !event.repeat && this.menu) {
+                    if (this.playing) this.pause();
+                    else if (this.state === "paused") this.play();
+                    else return;
+                    event.preventDefault();
+                } else if (event.code === "KeyM" && !event.repeat) {
+                    if (this.playing) this.#begin();
+                    this.toggleSound();
+                } else if (!this.playing) {
+                    // The menu is open: Space and arrows work its buttons and scroll it.
+                } else if (event.code === "Space") {
                     event.preventDefault(); // no page scroll, no click on a focused button
                     this.#begin();
                     this.pressed.key = true;
@@ -299,9 +315,6 @@ class CowLevel extends Level {
                     event.preventDefault();
                     this.#begin();
                     this.keys.add(event.code);
-                } else if (event.code === "KeyM" && !event.repeat) {
-                    this.#begin();
-                    this.sound.toggleMute();
                 }
             },
             { signal }
@@ -310,27 +323,31 @@ class CowLevel extends Level {
             "keyup",
             (event) => {
                 if (event.code === "Space") {
-                    if (!typing(event)) event.preventDefault();
+                    if (this.playing && !typing(event)) event.preventDefault();
                     this.pressed.key = false;
                 }
                 this.keys.delete(event.code);
             },
             { signal }
         );
-        // A hidden tab stops the World's loop; stop the hum with it.
+        // Leaving the tab or the window pauses (with a menu) and stops the hum.
         doc.addEventListener(
             "visibilitychange",
             () => {
-                if (doc.visibilityState === "hidden") this.sound.suspend();
-                else if (this.started) this.sound.start();
+                if (doc.visibilityState === "hidden") {
+                    this.pause();
+                    this.sound.suspend();
+                } else if (this.started && this.playing) {
+                    this.sound.start();
+                }
             },
             { signal }
         );
         doc.defaultView?.addEventListener(
             "blur",
             () => {
-                this.pressed = { pointer: false, touch: false, key: false };
-                this.keys.clear();
+                this.#release();
+                this.pause();
             },
             { signal }
         );
@@ -352,7 +369,7 @@ class CowLevel extends Level {
 
     dispose() {
         super.dispose();
-        this.hud = null;
+        this.menu = null;
         this.game = null;
         this.sound = null;
     }

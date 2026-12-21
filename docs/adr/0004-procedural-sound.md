@@ -24,7 +24,7 @@ The GDD lists "Sonido de la nave" and "Sistema antisonido", and asks to "use the
 
 ## Consequences
 - jsdom has no `AudioContext`: `CowSound` does nothing when it is missing (unit tests stay green, old browsers stay silent).
-- No sound until the first press, by browser policy; the first press is also "start" (see 0006).
+- No sound until a user gesture, by browser policy: the menu's Play (0008), or the first press on pages without a menu (0006). Paused = audio suspended.
 - Sound files can still come later (recorded moos) by adding buffers to the same class.
 
 ## Revisit when

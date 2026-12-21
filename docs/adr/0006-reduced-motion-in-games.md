@@ -1,6 +1,6 @@
 # 0006. With reduced motion a game waits for the first press
 
-**Status:** Accepted · **Date:** 2026-12-20
+**Status:** Accepted, narrowed by [0008](0008-game-menu-holds-the-loop.md) (with a menu, Play is the start) · **Date:** 2026-12-20
 
 ## Context
 The World does not animate when the visitor's system asks for reduced motion (`prefers-reduced-motion: reduce`): the 3D background is decoration. A game is not decoration, but it still should not start moving on its own. The first version showed a "Play anyway" button in the HUD; with the frame of 0003 there is no visible HTML.

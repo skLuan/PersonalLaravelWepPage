@@ -29,6 +29,29 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-20 (3): Project Cow, pause button and menu
+
+**Branch:** `claude/project-cow-game-22bf7d` · **Goal:** Luan (screenshot with the bottom-right corner circled): a button to pause the game, options, a way back to the home and the rest; use the space to explain the game a little.
+
+### Done
+- `World.hold(held)`: a level can hold the loop (still frame, no ticks); unloading the level releases it. ADR 0008.
+- View: `[data-cow-ui]` overlay with a round pause button bottom-right and a menu dialog (`data-mode` loading → intro → paused): story line, Play/Resume, New round, Sound on/off, score when paused, how to play (fly, beam, stealth, energy), keys (Esc/P, M), back to the site, other language, prototype note. Game layout loads Chakra Petch + Nunito Sans.
+- `games/cow/menu.js` (`CowMenu`): modes, score, focus, Tab trap, click callbacks. `CowLevel`: states intro → playing ⇄ paused; Play = the gesture for sound and reduced motion; pause by button, Esc/P, window blur or hidden tab (audio suspended); New round = next seed, same meshes. Old HUD code and its strings removed; `messages.cow.*` rewritten (en + es).
+- Docs: ADR 0008, ADRs 0003/0004/0006 and the index updated; project-cow.md (menu section, states, tests, shipping check), games.md (step 8 menu), plan (G5 done, G6 settings), architecture.
+
+### ✅ Works (verified)
+- `npm test`: 12 files, 145 passed (cow 19: start held, Play, pause by button/Esc/P/blur, score, Space ignored in the menu, new round on another pasture with no new objects, sound button, hold released on unload).
+- `ProjectCowPageTest`: 4 passed (menu markup, home + language links).
+- Browser :8092 (build): start menu at 1024×768 and 375×812 (card 746 px tall, fits; page doesn't scroll); real click on Play → playing, loop running, audio running, pause button at the bottom-right (hit-tested); real click on pause → paused, loop held, audio suspended, Play focused, score shown; Esc → playing; "English" → `/en/project-cow` with "Play". No console errors.
+
+- Memory tests (temporary headless-shell config, deleted after): 9 passed; `cow` 0 GL objects / 0 listeners, heap +0.32 MB; switching/recreate 0 GL objects.
+- `php artisan test`: 95 passed, 1 failed = the known sitemap `short_open_tag` dev-image bug.
+
+### ❔ Not verified
+- A real phone (touch on the buttons, iOS audio after Play). Screen reader reading of the dialog.
+
+---
+
 ## 2026-12-20 (2): Project Cow, ADRs, full-viewport frame, sound, ready to ship
 
 **Branch:** `claude/project-cow-game-22bf7d` · **Goal:** Luan shared the GDD (Notion, "Project The Cow Project"): plan ADRs, plans and docs per code section and leave the game ready for production to show it. `/cow` redirects to the game; the page is a 100vh window with a 4 px margin and no scroll, only canvas and level (HTML UI later); add sound.

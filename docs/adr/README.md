@@ -9,8 +9,9 @@ One file per decision that shapes the code and would be costly to undo: what we 
 | [0003](0003-full-viewport-game-frame.md) | Game pages are a full-viewport frame without the site's chrome; feedback in the scene first | Accepted |
 | [0004](0004-procedural-sound.md) | Sound is synthesised with the Web Audio API, no audio files; the UFO's sound is its noise | Accepted |
 | [0005](0005-no-database-for-games-yet.md) | No database tables for games yet; `localStorage` first, generic tables later | Accepted |
-| [0006](0006-reduced-motion-in-games.md) | With reduced motion a game waits for the first press | Accepted |
+| [0006](0006-reduced-motion-in-games.md) | With reduced motion a game waits for the first press | Accepted (pages without a menu; see 0008) |
 | [0007](0007-ship-prototypes-unlisted.md) | Prototypes ship to production unlisted (`noindex`) behind a short link | Accepted |
+| [0008](0008-game-menu-holds-the-loop.md) | A game's HTML menu holds the World's loop; the game starts on a menu | Accepted |
 
 ## Template
 

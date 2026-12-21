@@ -151,7 +151,8 @@ beforeEach(() => {
 
 afterEach(() => {
     container.remove();
-    document.querySelectorAll('[data-cow-hud]').forEach((el) => el.remove());
+    document.querySelectorAll('[data-cow-ui]').forEach((el) => el.remove());
+    localStorage.removeItem(MUTE_KEY);
 });
 
 const makeWorld = () => new World(container, { createRenderer: createFakeRenderer, loadModel: loadFakeModel });
@@ -163,15 +164,28 @@ function pointer(type, pointerType = 'mouse') {
     return event;
 }
 
-function addHud() {
-    const hud = document.createElement('div');
-    hud.dataset.cowHud = '';
-    hud.innerHTML = `
-        <div data-cow-meter><div data-cow-energy></div></div>
-        <span data-cow-abducted>0</span><span data-cow-poops>0</span>
-        <p data-cow-status data-hint="hint" data-lifting="lifting" data-fast="fast" data-loud="loud" data-empty="empty"></p>`;
-    document.body.append(hud);
-    return hud;
+/** The page's UI as in games/project-cow.blade.php (only what CowMenu reads). */
+function addMenu() {
+    const ui = document.createElement('div');
+    ui.dataset.cowUi = '';
+    ui.innerHTML = `
+        <button type="button" data-cow-pause hidden>pause</button>
+        <div data-cow-menu data-mode="loading">
+            <dd data-cow-score="abducted">0</dd><dd data-cow-score="poops">0</dd>
+            <button type="button" data-cow-action="play" disabled>play</button>
+            <button type="button" data-cow-action="restart">restart</button>
+            <button type="button" data-cow-action="sound" aria-pressed="true">
+                <span data-cow-sound="on">on</span><span data-cow-sound="off" hidden>off</span>
+            </button>
+            <a href="/es">home</a>
+        </div>`;
+    document.body.append(ui);
+    return {
+        ui,
+        menu: ui.querySelector('[data-cow-menu]'),
+        pause: ui.querySelector('[data-cow-pause]'),
+        button: (action) => ui.querySelector(`[data-cow-action="${action}"]`),
+    };
 }
 
 describe('CowLevel', () => {
@@ -221,10 +235,12 @@ describe('CowLevel', () => {
         world.dispose();
     });
 
-    it('a held click fires the beam (not on links or the HUD); Space too', async () => {
+    it('a held click fires the beam (not on links or the UI); Space too', async () => {
         const world = makeWorld();
         const level = await world.loadLevel(CowLevel);
-        const hud = addHud();
+        const hud = document.createElement('div');
+        hud.dataset.cowUi = '';
+        document.body.append(hud);
         const link = document.createElement('a');
         document.body.append(link);
 
@@ -248,17 +264,98 @@ describe('CowLevel', () => {
         world.dispose();
     });
 
-    it('fills the HUD from the game', async () => {
-        const hud = addHud();
+    it('starts on the menu with the loop held; Play starts it and shows the pause button', async () => {
+        const { menu, pause, button } = addMenu();
         const world = makeWorld();
         const level = await world.loadLevel(CowLevel);
-        level.game.score.abducted = 2;
-        level.game.ufo.energy = 0;
-        for (let i = 0; i < 6; i++) level.tick(1 / 30);
-        expect(hud.querySelector('[data-cow-abducted]').textContent).toBe('2');
-        expect(hud.querySelector('[data-cow-energy]').style.width).toBe('0%');
-        expect(hud.querySelector('[data-cow-status]').textContent).toBe('empty');
-        expect(hud.dataset.energy).toBe('low');
+        world.start();
+        expect(level.state).toBe('intro');
+        expect(menu.dataset.mode).toBe('intro');
+        expect(button('play').disabled).toBe(false);
+        expect(world.loop.running).toBe(false); // held: still frame
+        document.body.dispatchEvent(pointer('pointerdown'));
+        expect(level.beamHeld).toBe(false); // no game input behind the menu
+
+        button('play').click();
+        expect(level.state).toBe('playing');
+        expect(world.loop.running).toBe(true);
+        expect(menu.hidden).toBe(true);
+        expect(pause.hidden).toBe(false);
+        world.dispose();
+    });
+
+    it('pauses with the button, Esc, P or leaving the window, and shows the score', async () => {
+        const { menu, pause, button } = addMenu();
+        const world = makeWorld();
+        const level = await world.loadLevel(CowLevel);
+        world.start();
+        button('play').click();
+        level.game.score.abducted = 3;
+
+        pause.click();
+        expect(level.state).toBe('paused');
+        expect(world.loop.running).toBe(false);
+        expect(menu.hidden).toBe(false);
+        expect(menu.dataset.mode).toBe('paused');
+        expect(menu.querySelector('[data-cow-score="abducted"]').textContent).toBe('3');
+
+        const key = (code) => document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code }));
+        key('Escape');
+        expect(level.state).toBe('playing');
+        expect(world.loop.running).toBe(true);
+        key('KeyP');
+        expect(level.state).toBe('paused');
+        key('Space'); // the menu is open: Space is for its buttons, not the beam
+        expect(level.beamHeld).toBe(false);
+        key('KeyP');
+        expect(level.state).toBe('playing');
+
+        document.body.dispatchEvent(pointer('pointerdown'));
+        expect(level.beamHeld).toBe(true);
+        window.dispatchEvent(new Event('blur'));
+        expect(level.state).toBe('paused');
+        expect(level.beamHeld).toBe(false);
+        world.dispose();
+    });
+
+    it('a new round starts a fresh game on another pasture', async () => {
+        const { button } = addMenu();
+        const world = makeWorld();
+        const level = await world.loadLevel(CowLevel);
+        world.start();
+        button('play').click();
+        const first = level.game;
+        first.score.abducted = 2;
+        level.pause();
+        button('restart').click();
+        expect(level.game).not.toBe(first);
+        expect(level.game.score.abducted).toBe(0);
+        expect(level.game.patches[0].x).not.toBe(first.patches[0].x); // next seed
+        expect(level.state).toBe('playing');
+        const count = () => {
+            let n = 0;
+            world.scene.traverse(() => n++);
+            return n;
+        };
+        const before = count();
+        for (let i = 0; i < 30; i++) level.tick(1 / 30);
+        expect(count()).toBe(before); // same meshes, new numbers
+        world.dispose();
+    });
+
+    it('the sound button mutes and shows it; unloading releases the held loop', async () => {
+        const { menu, button } = addMenu();
+        const world = makeWorld();
+        const level = await world.loadLevel(CowLevel);
+        world.start();
+        button('sound').click();
+        expect(level.sound.muted).toBe(true);
+        expect(button('sound').getAttribute('aria-pressed')).toBe('false');
+        expect(menu.querySelector('[data-cow-sound="off"]').hidden).toBe(false);
+        expect(world.held).toBe(true);
+        await world.loadLevel(HomeLevel);
+        expect(world.held).toBe(false);
+        expect(world.loop.running).toBe(true);
         world.dispose();
     });
 

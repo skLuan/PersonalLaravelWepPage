@@ -7,7 +7,7 @@ The first version of `/{locale}/project-cow` used the site layout: navbar, foote
 
 ## Decision
 - New layout `resources/views/layouts/game.blade.php`: same `<head>` essentials as the site (SEO component, theme script, Vite, analytics partial), no navbar/footer/app.js. `<body>` is `h-[100dvh] overflow-hidden p-1` (4 px), and the 3D container fills it (`<x-three-canvas framed />`: `absolute inset-0` inside the rounded `<main>`, `touch-none select-none`).
-- The game view (`games/project-cow.blade.php`) holds the canvas plus screen-reader-only text (title, how to play). No visible HTML.
+- The game view (`games/project-cow.blade.php`) holds the canvas and, since 0008, the menu overlay (start screen, pause menu, pause button).
 - Feedback lives in the scene: the UFO's rim lights show the energy (lit bulbs = energy, pink blink when low), the noise ring shows the noise, "!" marks show fear.
 - Later HTML UI goes in a `[data-cow-ui]` overlay inside the frame (absolute positioned); `CowLevel` already ignores presses on it.
 
@@ -19,7 +19,7 @@ The first version of `/{locale}/project-cow` used the site layout: navbar, foote
 | Fullscreen API | Real fullscreen | Needs a click and UI; iOS Safari supports it badly |
 
 ## Consequences
-- The page has no visible way back to the site; the HTML UI (G5) should add one.
+- The way back to the site, the explanation and the options live in the menu (0008).
 - `#measure()` in `CowLevel` no longer skips a header band: the field is the whole canvas minus a small margin at the far edge.
 - `100dvh` keeps the frame inside the visible area on phones with collapsing toolbars (Safari 15.4+, Chrome 108+; older browsers ignore it and the `h-full` html still bounds the page).
 - Analytics: the head snippet moved to `partials/analytics.blade.php`, included by both layouts.

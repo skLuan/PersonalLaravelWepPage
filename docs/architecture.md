@@ -113,7 +113,8 @@ The engine is split into a **World** (the "meta game", created once per page) an
 ```
 World/
 ├── World.js                           the meta game: renderer, camera, lights, Loop, Resizer,
-│                                      scroll / visibility / reduced-motion input; loadLevel(), dispose()
+│                                      scroll / visibility / reduced-motion input; loadLevel(), dispose();
+│                                      hold() (a game's pause), allowMotion() (a game's Play)
 ├── levels/
 │   ├── Level.js                       base level: path + school of squids, onScroll/onResize, dispose()
 │   ├── HomeLevel.js BlogLevel.js      config only (colors, waypoints, speed)
@@ -121,7 +122,7 @@ World/
 │   ├── LabLevel.js                    the ecosystem lab (/lab): the sim (+ predators) on 10 squid slots + debug layer (panel, log, labels, dots)
 │   └── index.js                       registry { id → Level } + levelFor({ id, pathname }); games { id → { path, load } } + resolveLevel() (async, lazy chunks)
 ├── games/                             games on the engine, one folder + one JS chunk each (docs/games.md)
-│   └── cow/                           Project Cow: CowGame.js (rules, no three.js), meshes.js, audio.js (Web Audio), CowLevel.js
+│   └── cow/                           Project Cow: CowGame.js (rules, no three.js), meshes.js, audio.js (Web Audio), menu.js (start/pause menu), CowLevel.js
 ├── components/
 │   ├── camera.js scene.js lights.js   used by World
 │   ├── PathCreator.js                 THREE.LineLoop of the waypoints; rewrites its GPU buffer in place

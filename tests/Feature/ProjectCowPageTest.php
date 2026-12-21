@@ -13,9 +13,9 @@ class ProjectCowPageTest extends TestCase
             ->assertOk()
             ->assertSee('data-level="cow"', false)
             ->assertSee('noindex,nofollow', false)
-            ->assertSee(__('messages.cow.controls', [], 'en'));
+            ->assertSee(__('messages.cow.how.beam', [], 'en'));
 
-        $this->get('/es/project-cow')->assertOk()->assertSee('Cómo jugar');
+        $this->get('/es/project-cow')->assertOk()->assertSee('Cómo jugar')->assertSee('Volver al sitio');
         $this->withHeader('Accept-Language', 'es-CO,es;q=0.9')->get('/project-cow')->assertRedirect('/es/project-cow');
     }
 
@@ -26,8 +26,20 @@ class ProjectCowPageTest extends TestCase
             ->assertSee('h-[100dvh] overflow-hidden', false)
             ->assertSee('touch-none select-none', false)
             ->assertDontSee('<nav', false)
-            ->assertDontSee('<footer', false)
-            ->assertDontSee('data-cow-hud', false);
+            ->assertDontSee('<footer', false);
+    }
+
+    public function test_it_has_a_start_and_pause_menu_with_a_way_home(): void
+    {
+        $this->get('/es/project-cow')
+            ->assertOk()
+            ->assertSee('data-cow-menu data-mode="loading"', false)
+            ->assertSee('data-cow-pause hidden', false)
+            ->assertSee('data-cow-action="play" disabled', false)
+            ->assertSee('data-cow-action="restart"', false)
+            ->assertSee('data-cow-action="sound"', false)
+            ->assertSee('href="'.route('home', ['locale' => 'es']).'"', false)
+            ->assertSee('href="'.route('locale.switch', 'en').'"', false);
     }
 
     public function test_cow_is_a_short_link_to_the_game(): void
