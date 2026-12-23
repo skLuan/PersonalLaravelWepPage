@@ -39,6 +39,7 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ### Done
 - `deploy.yml` split: `build` (`ubuntu-latest`) → artifact → `deploy` (`ubuntu-slim`), with a completeness check before the `rsync --delete`; the SSH error now names the runner's network. Docs: development, architecture, CLAUDE.md.
+- Merged `main` (PR #17) into the branch: `HOSTED_SITES` now lives in the `deploy` job's env; every step after "Configure SSH" is identical to `main`; `actionlint` passes (without shellcheck).
 - Re-ran run 50737932716: attempt 2 failed (us-west-2), attempt 3 deployed (westus2).
 
 ### ✅ Works (verified)
@@ -52,6 +53,27 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ### Next
 - Optional: ask Hostinger support to allow GitHub's ranges (`https://api.github.com/meta` → `actions`) on port 65002.
+
+---
+
+## 2026-12-23: Deploy keeps the folders of other hosted sites
+
+**Branch:** `claude/deploy-keep-hosted-sites` · **Goal:** `4-evergone.luane.online` (temporary staging of another project) lives in `public_html/4-evergone`, and `rsync --delete` would remove it.
+
+### Done
+- `deploy.yml`: `HOSTED_SITES` lists the folders of other sites; each becomes an rsync exclude. Invalid names, or names that exist in this repo's `public/`, stop the step.
+- `docs/development.md`: how to add or remove a site.
+
+### ✅ Works (verified)
+- The real upload step, extracted from `deploy.yml` and run in a container with a local destination: `4-evergone` survives as a folder and as a symlink, unlisted folders are still deleted, `.env` is untouched. With an empty list `4-evergone` is deleted (that was the bug).
+- `../x` and a name that exists in the repo's `public/` stop the step.
+- `actionlint`: no findings in the changed step (six shellcheck info notes in steps this change doesn't touch).
+
+### ❔ Not verified
+- Not run on GitHub or against the real server.
+
+### Next
+- Hostinger blocks SSH from AWS runners, so a deploy works only when GitHub assigns an Azure one. Fix in `claude/deploy-error-efef8a` (local, not merged). It edits the same parts of `deploy.yml`: the second branch to merge has to resolve the conflict and keep `HOSTED_SITES` in the `deploy` job.
 
 ---
 
