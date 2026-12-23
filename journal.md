@@ -46,7 +46,7 @@ One entry per working session, **newest first**. Each entry records what was don
 - Not run on GitHub or against the real server.
 
 ### Next
-- The deploys of 2026-12-21 failed because `ssh-keyscan` got no answer from the SSH port. Until that is solved the deploy can't run.
+- Hostinger blocks SSH from AWS runners, so a deploy works only when GitHub assigns an Azure one. Fix in `claude/deploy-error-efef8a` (local, not merged). It edits the same parts of `deploy.yml`: the second branch to merge has to resolve the conflict and keep `HOSTED_SITES` in the `deploy` job.
 
 ---
 
