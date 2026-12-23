@@ -13,6 +13,7 @@ name: Deploy to Hostinger
 # and .htaccess files; rsync never touches them. Site images in
 # public/imgs/ and public/3d_meshes/ are in git and uploaded; image files
 # that exist only on the server are protected from --delete.
+# Folders of other sites hosted under public_html are listed in HOSTED_SITES.
 
 on:
   push:
@@ -96,6 +97,10 @@ jobs:
       SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
       DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
       REMOTE_PHP: ${{ vars.HOSTINGER_PHP_BIN || 'php' }}
+      # Folders in public_html that belong to other sites (subdomains), space
+      # separated. rsync never uploads to them or deletes them. Add the folder
+      # here, and deploy, BEFORE putting a new site on this server.
+      HOSTED_SITES: '4-evergone'
 
     steps:
       - name: Check required secrets
@@ -194,6 +199,15 @@ jobs:
 
       - name: Upload files (rsync)
         run: |
+          # No trailing slash: it covers a real folder and a symlink.
+          keep=()
+          read -ra sites <<<"$HOSTED_SITES"
+          for site in "${sites[@]}"; do
+            [[ "$site" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "::error::HOSTED_SITES: invalid folder name '$site'"; exit 1; }
+            [ ! -e "public/$site" ] || { echo "::error::HOSTED_SITES: public/$site is part of this repo, so it would stop being deployed"; exit 1; }
+            keep+=(--exclude="/public/$site")
+          done
+
           # 'protect /*' keeps top-level entries that are not in the repo
           # (public_html symlink, backups, Hostinger files) from being deleted.
           rsync -az --delete --no-perms --omit-dir-times --itemize-changes \
@@ -212,6 +226,7 @@ jobs:
             --exclude='/bootstrap/cache/*.php' \
             --exclude='/public/storage' \
             --exclude='/public/blog_images/' \
+            "${keep[@]}" \
             --filter='protect *.png' \
             --filter='protect *.jpg' \
             --filter='protect *.jpeg' \

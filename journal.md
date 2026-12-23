@@ -29,6 +29,27 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-23: Deploy keeps the folders of other hosted sites
+
+**Branch:** `claude/deploy-keep-hosted-sites` · **Goal:** `4-evergone.luane.online` (temporary staging of another project) lives in `public_html/4-evergone`, and `rsync --delete` would remove it.
+
+### Done
+- `deploy.yml`: `HOSTED_SITES` lists the folders of other sites; each becomes an rsync exclude. Invalid names, or names that exist in this repo's `public/`, stop the step.
+- `docs/development.md`: how to add or remove a site.
+
+### ✅ Works (verified)
+- The real upload step, extracted from `deploy.yml` and run in a container with a local destination: `4-evergone` survives as a folder and as a symlink, unlisted folders are still deleted, `.env` is untouched. With an empty list `4-evergone` is deleted (that was the bug).
+- `../x` and a name that exists in the repo's `public/` stop the step.
+- `actionlint`: no findings in the changed step (six shellcheck info notes in steps this change doesn't touch).
+
+### ❔ Not verified
+- Not run on GitHub or against the real server.
+
+### Next
+- The deploys of 2026-12-21 failed because `ssh-keyscan` got no answer from the SSH port. Until that is solved the deploy can't run.
+
+---
+
 ## 2026-12-21: CI tests on PRs into main, not repeated on deploy
 
 **Branch:** `claude/actions-tests-main-only-a3169d` · **Goal:** Luan: save Actions minutes. Pushing branches runs nothing; a PR into `main` runs the tests; merging that PR must not run them again.
