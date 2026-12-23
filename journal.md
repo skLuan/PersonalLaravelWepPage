@@ -29,6 +29,33 @@ One entry per working session, **newest first**. Each entry records what was don
 
 ---
 
+## 2026-12-23: Deploy blocked at "Configure SSH": AWS runners
+
+**Branch:** `claude/deploy-error-efef8a` · **Goal:** Luan: the deploys of PR #15 and #16 fail with "ssh-keyscan attempt 1..3 failed"; find out why and re-run (first look 2026-12-21).
+
+### Cause
+- Hostinger drops SSH (port 65002) from AWS addresses. Since 2026-10-28 GitHub runs standard 2- and 4-core Linux runners on Azure **or AWS** (GitHub changelog), so each deploy depended on the runner it got.
+- Runs with an AWS region (`us-east-1`, `us-west-2`) fail since 2026-12-15 (they still worked 2026-12-09); every run with an Azure region worked. On 2026-12-21 this was wrongly read as a temporary block.
+
+### Done
+- `deploy.yml` split: `build` (`ubuntu-latest`) → artifact → `deploy` (`ubuntu-slim`), with a completeness check before the `rsync --delete`; the SSH error now names the runner's network. Docs: development, architecture, CLAUDE.md.
+- Merged `main` (PR #17) into the branch: `HOSTED_SITES` now lives in the `deploy` job's env; every step after "Configure SSH" is identical to `main`; `actionlint` passes (without shellcheck).
+- Re-ran run 50737932716: attempt 2 failed (us-west-2), attempt 3 deployed (westus2).
+
+### ✅ Works (verified)
+- Production has PR #15 and #16: smoke test passed, `https://luane.online/cow` → 200 `/en/project-cow`.
+- Probe run 51398922424 (temporary workflow, deleted): `ubuntu-latest` on Amazon blocked (1), on Microsoft open (2); `ubuntu-slim` 3 of 3 on Microsoft and open, with ssh and rsync; `windows-latest` open.
+- The secrets are right: host, port and user format checked from GitHub on 2026-12-21.
+
+### ❔ Not verified
+- The split workflow past "Configure SSH" (rsync, migrate, smoke test from `ubuntu-slim`). Up to there it passed on GitHub: dry run 51399574226 (temporary copy, deleted) built, handed over the artifact (18 MB, no `.env`), and got the host key.
+- That `ubuntu-slim` always stays on Azure: the changelog lists only 2- and 4-core runners for AWS, but promises nothing.
+
+### Next
+- Optional: ask Hostinger support to allow GitHub's ranges (`https://api.github.com/meta` → `actions`) on port 65002.
+
+---
+
 ## 2026-12-23: Deploy keeps the folders of other hosted sites
 
 **Branch:** `claude/deploy-keep-hosted-sites` · **Goal:** `4-evergone.luane.online` (temporary staging of another project) lives in `public_html/4-evergone`, and `rsync --delete` would remove it.
