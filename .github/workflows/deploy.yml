@@ -6,6 +6,10 @@ name: Deploy to Hostinger
 # The tests are skipped when the push is the merge of a PR whose last commit
 # already passed tests.yml (pr-check); direct pushes and manual runs test.
 #
+# Two jobs because Hostinger drops SSH from AWS addresses, and since 2026-10
+# GitHub runs the 2- and 4-core Linux runners on Azure or AWS at random.
+# `build` can run anywhere; `deploy` needs ubuntu-slim (1 core, Azure).
+#
 # Server layout (see scripts/hostinger/migrate-layout.sh):
 #   ~/domains/luane.online/              <- HOSTINGER_DEPLOY_PATH (Laravel root)
 #   ~/domains/luane.online/public_html   -> public   (only this is web-served)
@@ -79,34 +83,14 @@ jobs:
     if: needs.pr-check.outputs.tested != 'true'
     uses: ./.github/workflows/tests.yml
 
-  deploy:
-    name: Build and deploy
+  build:
+    name: Build
     needs: [pr-check, tests]
     # tests is "skipped" when the PR already passed them; a failure stops here.
     if: ${{ !cancelled() && needs.pr-check.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: production
-      url: https://luane.online
-
-    env:
-      SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
-      SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
-      SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
-      DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
-      REMOTE_PHP: ${{ vars.HOSTINGER_PHP_BIN || 'php' }}
-
+    timeout-minutes: 15
     steps:
-      - name: Check required secrets
-        run: |
-          missing=0
-          for v in SSH_HOST SSH_PORT SSH_USER DEPLOY_PATH; do
-            if [ -z "${!v}" ]; then echo "::error::Missing secret HOSTINGER_${v#SSH_}"; missing=1; fi
-          done
-          if [ -z "${{ secrets.HOSTINGER_SSH_KEY }}" ]; then echo "::error::Missing secret HOSTINGER_SSH_KEY"; missing=1; fi
-          exit $missing
-
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -139,6 +123,63 @@ jobs:
           npm run build
           test -f public/build/manifest.json
 
+      # A tar keeps dotfiles, symlinks and permissions, which upload-artifact
+      # drops. The repo is public and so is the artifact: no .env in it.
+      - name: Pack the build
+        run: tar -czf "$RUNNER_TEMP/build.tgz" --exclude=./.git --exclude=./node_modules --exclude=./.env .
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}/build.tgz
+          compression-level: 0
+          retention-days: 7      # "Re-run failed jobs" reuses it
+          if-no-files-found: error
+          overwrite: true
+
+  deploy:
+    name: Deploy
+    needs: build
+    # Spelled out: the default condition also skips this when tests was skipped.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-slim     # not ubuntu-latest: it can land on AWS, which Hostinger blocks
+    timeout-minutes: 15      # the limit of ubuntu-slim
+    environment:
+      name: production
+      url: https://luane.online
+
+    env:
+      SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+      SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+      SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
+      REMOTE_PHP: ${{ vars.HOSTINGER_PHP_BIN || 'php' }}
+
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=0
+          for v in SSH_HOST SSH_PORT SSH_USER DEPLOY_PATH; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret HOSTINGER_${v#SSH_}"; missing=1; fi
+          done
+          if [ -z "${{ secrets.HOSTINGER_SSH_KEY }}" ]; then echo "::error::Missing secret HOSTINGER_SSH_KEY"; missing=1; fi
+          exit $missing
+
+      - name: Download the build
+        uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}
+
+      # rsync --delete mirrors this folder, so an incomplete build must stop here.
+      - name: Unpack and check the build
+        run: |
+          tar -xzf "$RUNNER_TEMP/build.tgz"
+          for f in artisan vendor/autoload.php public/index.php public/build/manifest.json public/js/filament/filament/app.js; do
+            test -f "$f" || { echo "::error::$f is missing from the build"; exit 1; }
+          done
+
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -150,7 +191,7 @@ jobs:
               break
             fi
             echo "ssh-keyscan attempt $attempt failed (no host key from port $SSH_PORT)"
-            [ "$attempt" -lt 3 ] || { echo "Could not reach the SSH server: check SSH_HOST/SSH_PORT secrets, that SSH is enabled in hPanel, and that GitHub runner IPs are not blocked"; exit 1; }
+            [ "$attempt" -lt 3 ] || { echo "::error::Could not reach the SSH server from $(curl -s -m 8 https://ipinfo.io/org || echo 'an unknown network'). Amazon = blocked by Hostinger: this job must run on Azure. Otherwise check the SSH_HOST/SSH_PORT secrets and that SSH is enabled in hPanel"; exit 1; }
             sleep 10
           done
           cat > ~/.ssh/config <<CFG
